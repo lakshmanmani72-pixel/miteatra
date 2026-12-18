@@ -1,9 +1,22 @@
-﻿import { createContext, useContext, useState } from 'react'
+﻿import { createContext, useContext, useEffect, useState } from 'react'
 
 const CartContext = createContext(null)
 
+function getSavedCart() {
+  try {
+    const savedCart = localStorage.getItem('miteatra-cart')
+    return savedCart ? JSON.parse(savedCart) : []
+  } catch {
+    return []
+  }
+}
+
 export function CartProvider({ children }) {
-  const [cartItems, setCartItems] = useState([])
+  const [cartItems, setCartItems] = useState(getSavedCart)
+
+  useEffect(() => {
+    localStorage.setItem('miteatra-cart', JSON.stringify(cartItems))
+  }, [cartItems])
 
   const addToCart = (food) => {
     setCartItems((currentItems) => {
@@ -42,6 +55,10 @@ export function CartProvider({ children }) {
     )
   }
 
+  const clearCart = () => {
+    setCartItems([])
+  }
+
   const cartCount = cartItems.reduce(
     (total, item) => total + item.quantity,
     0
@@ -59,6 +76,7 @@ export function CartProvider({ children }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        clearCart,
         cartCount,
         cartTotal,
       }}

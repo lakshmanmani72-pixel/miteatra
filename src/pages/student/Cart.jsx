@@ -1,4 +1,5 @@
-import { Plus, Minus, Trash2, ShoppingBag } from 'lucide-react'
+﻿import { Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import StudentNavbar from '../../components/student/StudentNavbar'
 import { useCart } from '../../context/CartContext'
 import '../../components/student/StudentTheme.css'
@@ -11,6 +12,11 @@ export default function Cart() {
     updateQuantity,
     cartTotal,
   } = useCart()
+
+  const cartCount = cartItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  )
 
   return (
     <div className="min-h-screen bg-[#F5EEE4]">
@@ -34,29 +40,53 @@ export default function Cart() {
             <p className="mt-2 text-[#806D65]">
               Add your favourite canteen food to get started!
             </p>
-            <a href="/student/menu" className="mt-6 inline-block rounded-full bg-[#762B32] px-6 py-3 font-semibold text-white">
+            <Link
+              to="/student/menu"
+              className="mt-6 inline-block rounded-full bg-[#762B32] px-6 py-3 font-semibold text-white"
+            >
               Explore Menu
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_340px]">
             <div className="space-y-4">
               {cartItems.map((item) => (
-                <div key={item.id} className="flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-sm sm:flex-row sm:items-center">
-                  <img src={item.image} alt={item.name} className="h-28 w-full rounded-2xl object-cover sm:w-28" />
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="h-28 w-full rounded-2xl object-cover sm:w-28"
+                  />
 
                   <div className="flex-1">
-                    <h3 className="text-lg font-bold text-[#35191B]">{item.name}</h3>
-                    <p className="mt-1 text-sm text-[#806D65]">₹{item.price} each</p>
+                    <h3 className="text-lg font-bold text-[#35191B]">
+                      {item.name}
+                    </h3>
+                    <p className="mt-1 text-sm text-[#806D65]">
+                      ₹{item.price} each
+                    </p>
 
                     <div className="mt-4 flex items-center gap-3">
-                      <button onClick={() => updateQuantity(item.id, item.quantity - 1)} className="rounded-full border border-[#E8D8D0] p-2">
+                      <button
+                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        className="rounded-full border border-[#E8D8D0] p-2"
+                        aria-label={`Decrease ${item.name} quantity`}
+                      >
                         <Minus size={15} />
                       </button>
 
-                      <span className="font-bold text-[#35191B]">{item.quantity}</span>
+                      <span className="font-bold text-[#35191B]">
+                        {item.quantity}
+                      </span>
 
-                      <button onClick={() => addToCart(item)} className="rounded-full border border-[#E8D8D0] p-2">
+                      <button
+                        onClick={() => addToCart(item)}
+                        className="rounded-full border border-[#E8D8D0] p-2"
+                        aria-label={`Increase ${item.name} quantity`}
+                      >
                         <Plus size={15} />
                       </button>
                     </div>
@@ -67,7 +97,10 @@ export default function Cart() {
                       ₹{item.price * item.quantity}
                     </p>
 
-                    <button onClick={() => removeFromCart(item.id)} className="mt-3 flex items-center gap-1 text-sm font-semibold text-[#A64B5B]">
+                    <button
+                      onClick={() => removeFromCart(item.id)}
+                      className="mt-3 flex items-center gap-1 text-sm font-semibold text-[#A64B5B]"
+                    >
                       <Trash2 size={15} /> Remove
                     </button>
                   </div>
@@ -76,11 +109,13 @@ export default function Cart() {
             </div>
 
             <div className="h-fit rounded-3xl bg-white p-6 shadow-sm">
-              <h2 className="text-xl font-bold text-[#35191B]">Order Summary</h2>
+              <h2 className="text-xl font-bold text-[#35191B]">
+                Order Summary
+              </h2>
 
               <div className="mt-6 flex justify-between text-sm text-[#806D65]">
                 <span>Total items</span>
-                <span>{cartItems.reduce((sum, item) => sum + item.quantity, 0)}</span>
+                <span>{cartCount}</span>
               </div>
 
               <div className="mt-4 flex justify-between text-sm text-[#806D65]">
@@ -94,6 +129,20 @@ export default function Cart() {
                 <span>Total</span>
                 <span>₹{cartTotal}</span>
               </div>
+
+              <Link
+                to="/student/checkout"
+                className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-[#762B32] px-6 py-4 font-bold text-white transition hover:bg-[#5B2028]"
+              >
+                Proceed to Checkout <ArrowRight size={18} />
+              </Link>
+
+              <Link
+                to="/student/menu"
+                className="mt-4 block text-center text-sm font-semibold text-[#762B32]"
+              >
+                Continue Shopping
+              </Link>
             </div>
           </div>
         )}
