@@ -1,0 +1,79 @@
+
+/* =========================================
+   MITEATRA - STAT CARD
+========================================= */
+
+.stat-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 21px;
+  background: #FFFFFF;
+  border: 1px solid #E8D8D0;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(58, 17, 27, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(58, 17, 27, 0.08);
+}
+
+.stat-card-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F7F0EA;
+  color: #8F3043;
+  border-radius: 12px;
+}
+
+.stat-card-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.stat-card-info h4 {
+  margin: 0 0 7px;
+  color: #8B7774;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.stat-card-info h2 {
+  margin: 0;
+  color: #3A111B;
+  font-size: 25px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.stat-card-info p {
+  margin: 7px 0 0;
+  color: #568B62;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px) {
+  .stat-card {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .stat-card-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .stat-card-info h2 {
+    font-size: 21px;
+  }
+}
