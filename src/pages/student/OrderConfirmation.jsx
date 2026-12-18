@@ -1,11 +1,14 @@
-﻿import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { CheckCircle2, ShoppingBag, Clock } from 'lucide-react'
 import StudentNavbar from '../../components/student/StudentNavbar'
+import { useLiveQueue } from '../../hooks/useLiveQueue'
 import '../../components/student/StudentTheme.css'
 
 export default function OrderConfirmation() {
   const location = useLocation()
   const order = location.state?.order
+  const { getAheadCount } = useLiveQueue()
+  const ordersAhead = order?.token_number != null ? getAheadCount(order.token_number) : 0
 
   if (!order) {
     return (
@@ -55,6 +58,11 @@ export default function OrderConfirmation() {
             </p>
             <p className="mt-3 text-6xl font-extrabold text-[#762B32]">
               {order.token_number}
+            </p>
+            <p className="mt-3 text-sm font-semibold text-[#35191B]">
+              {ordersAhead === 0
+                ? 'You are next in the queue!'
+                : `${ordersAhead} ${ordersAhead === 1 ? 'order' : 'orders'} ahead of you`}
             </p>
           </div>
 

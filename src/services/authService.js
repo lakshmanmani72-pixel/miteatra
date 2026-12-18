@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { extractEdgeFunctionError } from "./edgeFunctionError";
 
 export async function registerStudent(studentData) {
   const { data, error } = await supabase.functions.invoke("student-register", {
@@ -10,12 +11,12 @@ export async function registerStudent(studentData) {
     }
   });
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (data?.error) {
-    throw new Error(data.error);
+  if (error || data?.error) {
+    throw await extractEdgeFunctionError(
+      error,
+      data,
+      "Registration failed. Please try again."
+    );
   }
 
   return data;
@@ -29,12 +30,12 @@ export async function loginStudent(registerNumber, password) {
     }
   });
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (data?.error) {
-    throw new Error(data.error);
+  if (error || data?.error) {
+    throw await extractEdgeFunctionError(
+      error,
+      data,
+      "Login failed. Please check your credentials."
+    );
   }
 
   if (!data?.session?.access_token || !data?.session?.refresh_token) {

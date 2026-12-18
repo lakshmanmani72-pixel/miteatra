@@ -8,7 +8,23 @@ export async function getCategories() {
 
   if (error) throw error;
 
-  return data;
+  return data || [];
+}
+
+export async function getAllMenuItems() {
+  const { data, error } = await supabase
+    .from("menu_items")
+    .select("*")
+    .order("name");
+
+  if (!error) {
+    return data || [];
+  }
+
+  // Fallback if `name` column ordering is unavailable
+  const fallback = await supabase.from("menu_items").select("*");
+  if (fallback.error) throw fallback.error;
+  return fallback.data || [];
 }
 
 export async function getAvailableMenuItems() {
@@ -18,9 +34,16 @@ export async function getAvailableMenuItems() {
     .eq("is_available", true)
     .order("name");
 
-  if (error) throw error;
+  if (!error && data && data.length > 0) {
+    return data;
+  }
 
-  return data;
+  // If `is_available` is null, named `available`, or filtering returned empty,
+  // fetch all rows and filter out explicitly unavailable items.
+  const allItems = await getAllMenuItems();
+  return allItems.filter(
+    (item) => item.is_available !== false && item.available !== false
+  );
 }
 
 export async function getMenuItemsByCategory(categoryId) {
@@ -33,7 +56,7 @@ export async function getMenuItemsByCategory(categoryId) {
 
   if (error) throw error;
 
-  return data;
+  return data || [];
 }
 
 export async function getMenuItemById(itemId) {
@@ -46,4 +69,50 @@ export async function getMenuItemById(itemId) {
   if (error) throw error;
 
   return data;
+}
+
+export async function createCategory(name) {
+  const { data, error } = await supabase
+    .from("categories")
+    .insert({ name })
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+export async function createMenuItem(itemData) {
+  const { data, error } = await supabase
+    .from("menu_items")
+    .insert(itemData)
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+export async function updateMenuItem(itemId, updates) {
+  const { data, error } = await supabase
+    .from("menu_items")
+    .update(updates)
+    .eq("id", itemId)
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+export async function deleteMenuItem(itemId) {
+  const { error } = await supabase
+    .from("menu_items")
+    .delete()
+    .eq("id", itemId);
+
+  if (error) throw error;
 }

@@ -1,9 +1,12 @@
-
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { loginAdmin } from "../../services/adminAuthService";
+import { useAuth } from "../../context/AuthContext";
 import "./AdminLogin.css";
 
 function AdminLogin({ onLoginSuccess }) {
+  const navigate = useNavigate();
+  const { refreshAuth } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -23,7 +26,11 @@ function AdminLogin({ onLoginSuccess }) {
 
     try {
       const result = await loginAdmin(email.trim(), password);
-      if (onLoginSuccess) onLoginSuccess(result);
+      await refreshAuth();
+      if (onLoginSuccess) {
+        onLoginSuccess(result);
+      }
+      navigate("/admin", { replace: true });
     } catch (err) {
       setError(err.message || "Unable to login. Please try again.");
     } finally {
@@ -105,6 +112,7 @@ function AdminLogin({ onLoginSuccess }) {
                   type="button"
                   className="password-toggle"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? "HIDE" : "SHOW"}
                 </button>
@@ -139,6 +147,15 @@ function AdminLogin({ onLoginSuccess }) {
           <div className="login-security">
             <span className="security-icon">✦</span>
             <span>Secure access for authorized administrators only</span>
+          </div>
+
+          <div className="mt-4 text-center">
+            <Link
+              to="/"
+              className="text-xs font-bold tracking-wider text-[#702632] hover:underline"
+            >
+              ← Back to Student Login
+            </Link>
           </div>
 
           <div className="login-bottom">

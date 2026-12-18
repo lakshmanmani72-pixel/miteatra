@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Plus,
   ImagePlus,
@@ -10,9 +9,8 @@ import {
 } from "lucide-react";
 
 import AdminNavbar from "../../components/admin/AdminNavbar";
+import { createCategory, createMenuItem, getCategories } from "../../services/menuService";
 import "./AddFood.css";
-
-const STORAGE_KEY = "miteatraMenuItems";
 
 function compressImage(file) {
   return new Promise((resolve, reject) => {
@@ -56,7 +54,9 @@ function compressImage(file) {
 
 function AddFood() {
   const [foodName, setFoodName] = useState("");
-  const [category, setCategory] = useState("Beverages");
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState("");
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [available, setAvailable] = useState(true);
@@ -68,12 +68,31 @@ function AddFood() {
   const [messageType, setMessageType] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const categories = [
-    "Beverages",
-    "Snacks",
-    "Ice Cream",
-    "Bakery & Desserts",
-  ];
+  useEffect(() => {
+    let active = true;
+
+    async function loadCategories() {
+      try {
+        const data = await getCategories();
+        if (!active) return;
+        setCategories(data || []);
+        if (data?.length > 0) {
+          setCategoryId(String(data[0].id));
+        }
+      } catch (err) {
+        if (active) {
+          setMessage(err.message || "Unable to load categories.");
+          setMessageType("error");
+        }
+      }
+    }
+
+    loadCategories();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
@@ -116,20 +135,28 @@ function AddFood() {
 
   const resetForm = () => {
     setFoodName("");
-    setCategory("Beverages");
+    if (categories.length > 0) {
+      setCategoryId(String(categories[0].id));
+    }
     setPrice("");
     setDescription("");
     setAvailable(true);
     removeImage();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (saving) return;
 
     if (!foodName.trim()) {
       setMessage("Please enter a food name.");
+      setMessageType("error");
+      return;
+    }
+
+    if (!categoryId && !newCategoryName.trim()) {
+      setMessage("Please select or enter a category.");
       setMessageType("error");
       return;
     }
@@ -145,57 +172,39 @@ function AddFood() {
     }
 
     setSaving(true);
+    setMessage("");
+    setMessageType("");
 
     try {
-      const existingItems = JSON.parse(
-        localStorage.getItem(STORAGE_KEY) || "[]"
-      );
-
-      if (!Array.isArray(existingItems)) {
-        throw new Error("Invalid menu storage.");
+      let resolvedCategoryId = categoryId;
+      if (!resolvedCategoryId && newCategoryName.trim()) {
+        const createdCategory = await createCategory(newCategoryName.trim());
+        resolvedCategoryId = createdCategory.id;
+        setCategories((prev) => [...prev, createdCategory]);
+        setCategoryId(String(createdCategory.id));
+        setNewCategoryName("");
       }
 
-      const duplicate = existingItems.some(
-        (item) =>
-          item.name?.toLowerCase() ===
-          foodName.trim().toLowerCase()
-      );
-
-      if (duplicate) {
-        setMessage("This food item already exists!");
-        setMessageType("error");
-        return;
-      }
-
-      const newFood = {
-        id: Date.now(),
+      const payload = {
         name: foodName.trim(),
-        category,
+        category_id: resolvedCategoryId,
         price: Number(price),
         description: description.trim(),
-        available,
-        image: imageData || null,
+        is_available: available,
       };
 
-      existingItems.push(newFood);
+      if (imageData) {
+        payload.image_url = imageData;
+      }
 
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(existingItems)
-      );
+      const created = await createMenuItem(payload);
 
-      setMessage(
-        `${newFood.name} has been added successfully!`
-      );
+      setMessage(`${created?.name || foodName.trim()} has been added successfully!`);
       setMessageType("success");
-
       resetForm();
     } catch (error) {
       console.error("Food saving error:", error);
-
-      setMessage(
-        "Unable to save food. Try a smaller image or remove it."
-      );
+      setMessage(error.message || "Unable to save food item.");
       setMessageType("error");
     } finally {
       setSaving(false);
@@ -240,17 +249,29 @@ function AddFood() {
             <div className="form-group">
               <label htmlFor="foodCategory">Category *</label>
 
-              <select
-                id="foodCategory"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {categories.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
+              {categories.length > 0 ? (
+                <select
+                  id="foodCategory"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  required
+                >
+                  {categories.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="foodCategory"
+                  type="text"
+                  placeholder="Enter new category (e.g. Snacks)"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  required
+                />
+              )}
             </div>
 
             <div className="form-group">
@@ -336,22 +357,15 @@ function AddFood() {
               <input
                 type="checkbox"
                 checked={available}
-                onChange={(e) =>
-                  setAvailable(e.target.checked)
-                }
+                onChange={(e) => setAvailable(e.target.checked)}
               />
 
-              <span>
-                {available ? "Available" : "Unavailable"}
-              </span>
+              <span>{available ? "Available" : "Unavailable"}</span>
             </label>
           </div>
 
           {message && (
-            <p
-              className={`form-message ${messageType}`}
-              role="status"
-            >
+            <p className={`form-message ${messageType}`} role="status">
               {messageType === "success" ? (
                 <CheckCircle size={18} />
               ) : (

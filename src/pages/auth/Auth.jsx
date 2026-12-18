@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -8,11 +9,15 @@ import {
   LockKeyhole,
   Mail
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { loginStudent, registerStudent } from "../../services/authService";
+import { useAuth } from "../../context/AuthContext";
+import "./Auth.css";
 
-function Auth() {
-  const [isLogin, setIsLogin] = useState(true);
+function Auth({ initialMode = "login" }) {
+  const navigate = useNavigate();
+  const { refreshAuth } = useAuth();
+  const [isLogin, setIsLogin] = useState(initialMode !== "register");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -56,12 +61,24 @@ function Auth() {
 
     try {
       if (isLogin) {
-        await loginStudent(formData.registerNumber, formData.password);
+        await loginStudent(formData.registerNumber.trim(), formData.password);
+        await refreshAuth();
         setMessage("Welcome back! Login successful.");
+        navigate("/student", { replace: true });
       } else {
-        await registerStudent(formData);
+        await registerStudent({
+          ...formData,
+          fullName: formData.fullName.trim(),
+          registerNumber: formData.registerNumber.trim(),
+          email: formData.email.trim()
+        });
         setMessage("Registration successful! Please login.");
         setIsLogin(true);
+        setFormData((prev) => ({
+          ...prev,
+          password: "",
+          confirmPassword: ""
+        }));
       }
     } catch (err) {
       setError(err.message || "Something went wrong.");
@@ -76,9 +93,12 @@ function Auth() {
 
         <section className="auth-visual">
           <img
-            src="/miteatra-hero.jpg"
-            alt="Snacks served at a college canteen"
+            src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=1100"
+            alt="Snacks and coffee served at a college canteen"
             className="auth-food-image"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
           />
 
           <div className="auth-image-overlay" />
@@ -161,12 +181,13 @@ function Auth() {
               {!isLogin && (
                 <>
                   <div className="auth-field">
-                    <label>Full name</label>
+                    <label htmlFor="auth-fullName">Full name</label>
 
                     <div className="auth-input-wrapper">
                       <UserRound size={19} />
 
                       <input
+                        id="auth-fullName"
                         type="text"
                         name="fullName"
                         placeholder="Enter your full name"
@@ -178,12 +199,13 @@ function Auth() {
                   </div>
 
                   <div className="auth-field">
-                    <label>Email address</label>
+                    <label htmlFor="auth-email">Email address</label>
 
                     <div className="auth-input-wrapper">
                       <Mail size={19} />
 
                       <input
+                        id="auth-email"
                         type="email"
                         name="email"
                         placeholder="Enter your college email"
@@ -197,12 +219,13 @@ function Auth() {
               )}
 
               <div className="auth-field">
-                <label>Register number</label>
+                <label htmlFor="auth-registerNumber">Register number</label>
 
                 <div className="auth-input-wrapper">
                   <UserRound size={19} />
 
                   <input
+                    id="auth-registerNumber"
                     type="text"
                     name="registerNumber"
                     placeholder="Enter your register number"
@@ -214,12 +237,13 @@ function Auth() {
               </div>
 
               <div className="auth-field">
-                <label>Password</label>
+                <label htmlFor="auth-password">Password</label>
 
                 <div className="auth-input-wrapper">
                   <LockKeyhole size={19} />
 
                   <input
+                    id="auth-password"
                     type={showPassword ? "text" : "password"}
                     name="password"
                     placeholder="Enter your password"
@@ -242,12 +266,13 @@ function Auth() {
 
               {!isLogin && (
                 <div className="auth-field">
-                  <label>Confirm password</label>
+                  <label htmlFor="auth-confirmPassword">Confirm password</label>
 
                   <div className="auth-input-wrapper">
                     <LockKeyhole size={19} />
 
                     <input
+                      id="auth-confirmPassword"
                       type={showConfirmPassword ? "text" : "password"}
                       name="confirmPassword"
                       placeholder="Confirm your password"
@@ -275,9 +300,9 @@ function Auth() {
                 </div>
               )}
 
-              {error && <div className="auth-error">{error}</div>}
+              {error && <div className="auth-error" role="alert">{error}</div>}
 
-              {message && <div className="auth-success">{message}</div>}
+              {message && <div className="auth-success" role="status">{message}</div>}
 
               <button
                 type="submit"
@@ -306,6 +331,10 @@ function Auth() {
                 {isLogin ? "Register here" : "Login here"}
               </button>
             </p>
+
+            <div className="auth-admin-link">
+              <Link to="/admin/login">Canteen Admin / Kitchen Portal →</Link>
+            </div>
 
             <div className="auth-footer">
               <Utensils size={16} />

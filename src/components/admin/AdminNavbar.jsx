@@ -1,6 +1,7 @@
 
 import { useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { useNavigate } from "react-router-dom";
+import { logoutAdmin } from "../../services/adminAuthService";
 
 import {
   Bell,
@@ -17,8 +18,9 @@ function AdminNavbar({
   title = "Dashboard",
   subtitle = "Welcome back! Here's what's happening today.",
   onSearch = () => {},
-  onLogout = () => {},
+  onLogout,
 }) {
+  const navigate = useNavigate();
   const [searchText, setSearchText] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -43,16 +45,15 @@ function AdminNavbar({
     setIsLoggingOut(true);
 
     try {
-      const { error } = await supabase.auth.signOut();
+      await logoutAdmin();
 
-      if (error) {
-        alert("Logout failed: " + error.message);
-        return;
+      if (onLogout) {
+        onLogout();
+      } else {
+        navigate("/admin/login", { replace: true });
       }
-
-      onLogout();
     } catch (error) {
-      alert("Something went wrong during logout.");
+      alert("Logout failed: " + (error?.message || "Something went wrong."));
       console.error("Logout error:", error);
     } finally {
       setIsLoggingOut(false);

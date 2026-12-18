@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Filter,
@@ -8,171 +7,285 @@ import {
   ChefHat,
   CheckCircle,
   PackageCheck,
-  Trash2,
+  XCircle,
   ArrowRight,
+  Timer,
+  RefreshCw,
+  BellRing,
 } from "lucide-react";
 
 import OrderCard from "../../components/admin/OrderCard";
 import AdminNavbar from "../../components/admin/AdminNavbar";
+import {
+  getAllOrders,
+  updateEstimatedWait,
+  updateOrderStatus,
+} from "../../services/adminService";
+import { getAllMenuItems } from "../../services/menuService";
+import { subscribeToAllOrders } from "../../services/realtimeService";
+import { useLiveQueue } from "../../hooks/useLiveQueue";
+import {
+  getNextDbStatus,
+  getNextStatusLabel,
+  mapOrderForDisplay,
+} from "../../utils/orderFormatters";
 import "./OrderManagement.css";
 
 function OrderManagement() {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState("Active");
+  const { ready, preparing, waiting, nextToken, activeCount, refreshQueue } =
+    useLiveQueue();
+  const [rawOrders, setRawOrders] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [waitInputs, setWaitInputs] = useState({});
+  const [busyId, setBusyId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Temporary MITEATRA student orders
-  const [orders, setOrders] = useState([
-    {
-      orderId: "ORD101",
-      token: "101",
-      customer: "Arun Kumar",
-      items: "2x Lemon Tea, 1x Veg Cutlet",
-      amount: 90,
-      status: "Pending",
-      time: "10:15 AM",
-    },
-    {
-      orderId: "ORD102",
-      token: "102",
-      customer: "Priya",
-      items: "1x Chicken Cutlet, 2x Coffee",
-      amount: 120,
-      status: "Preparing",
-      time: "10:20 AM",
-    },
-    {
-      orderId: "ORD103",
-      token: "103",
-      customer: "Rahul",
-      items: "2x Samosa, 1x Hot Chocolate",
-      amount: 100,
-      status: "Ready",
-      time: "10:25 AM",
-    },
-    {
-      orderId: "ORD104",
-      token: "104",
-      customer: "Sneha",
-      items: "1x Egg Puffs, 1x Black Forest Pastry",
-      amount: 110,
-      status: "Completed",
-      time: "10:30 AM",
-    },
-    {
-      orderId: "ORD105",
-      token: "105",
-      customer: "Karthik",
-      items: "1x Vanilla Ice Cream, 1x Honey Bun",
-      amount: 100,
-      status: "Pending",
-      time: "10:35 AM",
-    },
-    {
-      orderId: "ORD106",
-      token: "106",
-      customer: "Divya",
-      items: "2x Veg Puff, 1x Butterscotch Ice Cream",
-      amount: 130,
-      status: "Preparing",
-      time: "10:40 AM",
-    },
-    {
-      orderId: "ORD107",
-      token: "107",
-      customer: "Vijay",
-      items: "1x Jam Bun, 1x Coffee",
-      amount: 70,
-      status: "Completed",
-      time: "10:45 AM",
-    },
-  ]);
+  const loadOrders = useCallback(async () => {
+    try {
+      const [ordersData, menuData] = await Promise.all([
+        getAllOrders(),
+        getAllMenuItems().catch(() => []),
+      ]);
+      setRawOrders(ordersData || []);
+      setMenuItems(menuData || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to load orders.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Update order status
-  const updateOrderStatus = (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.orderId === orderId
-          ? { ...order, status: newStatus }
-          : order
-      )
-    );
-  };
+  useEffect(() => {
+    let active = true;
 
-  // Delete order
-  const deleteOrder = (orderId) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to remove this order?"
-    );
+    async function init() {
+      if (active) await loadOrders();
+    }
 
-    if (!confirmDelete) return;
+    init();
 
-    setOrders((prev) =>
-      prev.filter((order) => order.orderId !== orderId)
-    );
-  };
+    const unsubscribe = subscribeToAllOrders(() => {
+      loadOrders();
+    });
 
-  // Search and filter
-  const filteredOrders = orders.filter((order) => {
-    const searchText = search.toLowerCase();
-
-    const matchesSearch =
-      order.customer.toLowerCase().includes(searchText) ||
-      order.orderId.toLowerCase().includes(searchText) ||
-      order.token.toLowerCase().includes(searchText);
-
-    const matchesFilter =
-      filter === "All" || order.status === filter;
-
-    return matchesSearch && matchesFilter;
-  });
-
-  // Order summary counts
-  const totalOrders = orders.length;
-  const pendingOrders = orders.filter(
-    (order) => order.status === "Pending"
-  ).length;
-  const preparingOrders = orders.filter(
-    (order) => order.status === "Preparing"
-  ).length;
-  const readyOrders = orders.filter(
-    (order) => order.status === "Ready"
-  ).length;
-  const completedOrders = orders.filter(
-    (order) => order.status === "Completed"
-  ).length;
-
-  // Next status in the order workflow
-  const getNextStatus = (status) => {
-    const statusFlow = {
-      Pending: "Preparing",
-      Preparing: "Ready",
-      Ready: "Completed",
+    return () => {
+      active = false;
+      unsubscribe();
     };
+  }, [loadOrders]);
 
-    return statusFlow[status] || null;
+  const menuById = useMemo(() => {
+    const map = new Map();
+    menuItems.forEach((item) => map.set(item.id, item));
+    return map;
+  }, [menuItems]);
+
+  const orders = useMemo(
+    () => rawOrders.map((order) => mapOrderForDisplay(order, menuById)),
+    [rawOrders, menuById]
+  );
+
+  const handleStatusUpdate = async (orderId, nextDbStatus) => {
+    if (!nextDbStatus || busyId) return;
+    setBusyId(orderId);
+    setError("");
+    try {
+      const updated = await updateOrderStatus(orderId, nextDbStatus);
+      setRawOrders((prev) =>
+        prev.map((order) => (order.id === orderId ? { ...order, ...updated } : order))
+      );
+      refreshQueue();
+    } catch (err) {
+      setError(err.message || "Failed to update order status.");
+    } finally {
+      setBusyId(null);
+    }
   };
+
+  const nextWaitingOrder = useMemo(() => {
+    return orders
+      .filter((o) => o.status === "Pending")
+      .sort((a, b) => (Number(a.token) || 0) - (Number(b.token) || 0))[0];
+  }, [orders]);
+
+  const nextReadyOrder = useMemo(() => {
+    return orders
+      .filter((o) => o.status === "Preparing")
+      .sort((a, b) => (Number(a.token) || 0) - (Number(b.token) || 0))[0];
+  }, [orders]);
+
+  const handleCancelOrder = async (orderId) => {
+    const confirmCancel = window.confirm(
+      "Are you sure you want to cancel this order?"
+    );
+    if (!confirmCancel) return;
+    await handleStatusUpdate(orderId, "CANCELLED");
+  };
+
+  const handleWaitSave = async (orderId, currentWait) => {
+    const rawValue = waitInputs[orderId] ?? String(currentWait ?? "");
+    const minutes = Number(rawValue);
+    if (!Number.isInteger(minutes) || minutes < 0) {
+      setError("Please enter a valid whole number of minutes.");
+      return;
+    }
+
+    setBusyId(orderId);
+    setError("");
+    try {
+      const updated = await updateEstimatedWait(orderId, minutes);
+      setRawOrders((prev) =>
+        prev.map((order) => (order.id === orderId ? { ...order, ...updated } : order))
+      );
+    } catch (err) {
+      setError(err.message || "Failed to update estimated wait time.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const filteredOrders = orders
+    .filter((order) => {
+      const searchText = search.toLowerCase();
+
+      const matchesSearch =
+        order.customer.toLowerCase().includes(searchText) ||
+        order.orderId.toLowerCase().includes(searchText) ||
+        order.token.toLowerCase().includes(searchText);
+
+      const matchesFilter =
+        filter === "All" ||
+        (filter === "Active"
+          ? order.rawStatus !== "COMPLETED" && order.rawStatus !== "CANCELLED"
+          : order.status === filter);
+
+      return matchesSearch && matchesFilter;
+    })
+    .sort((a, b) => {
+      if (filter === "Active") {
+        const tokenA = Number(a.token);
+        const tokenB = Number(b.token);
+        if (Number.isFinite(tokenA) && Number.isFinite(tokenB) && tokenA !== tokenB) {
+          return tokenA - tokenB;
+        }
+        return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+      }
+      return 0;
+    });
+
+  const totalOrders = orders.length;
+  const pendingOrders = orders.filter((order) => order.status === "Pending").length;
+  const preparingOrders = orders.filter((order) => order.status === "Preparing").length;
+  const readyOrders = orders.filter((order) => order.status === "Ready").length;
+  const completedOrders = orders.filter((order) => order.status === "Completed").length;
 
   return (
     <div className="order-management">
       <AdminNavbar
         title="Order Management"
         subtitle="View and manage all MITEATRA canteen orders."
+        onSearch={setSearch}
       />
 
       <main className="order-management-content">
-        {/* Heading */}
         <div className="order-management-heading">
           <div>
             <h2>All Orders</h2>
-            <p>Manage student orders and track their progress.</p>
+            <p>Manage student orders, prep time, and live status updates.</p>
           </div>
 
-          <span className="total-order-count">
-            {filteredOrders.length} Orders
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="total-order-count">
+              Active Queue: {activeCount}
+            </span>
+            <span className="total-order-count">
+              Next Token: #{nextToken}
+            </span>
+            <span className="total-order-count">
+              {filteredOrders.length} Orders
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                loadOrders();
+                refreshQueue();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D8D0] bg-white px-3.5 py-2 text-xs font-bold text-[#702632] hover:bg-[#F7F0EA]"
+            >
+              <RefreshCw size={14} />
+              Refresh
+            </button>
+          </div>
         </div>
 
-        {/* Order Summary */}
+        {/* Live Queue Quick Actions */}
+        <div className="mb-6 rounded-2xl border border-[#E8D8D0] bg-[#FFF9F2] p-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <div className="flex items-center gap-1.5 font-bold text-green-800">
+              <BellRing size={15} />
+              <span>Ready:</span>
+              <span>
+                {ready.length > 0
+                  ? ready.map((t) => `#${t.token_number}`).join(", ")
+                  : "None"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 font-bold text-[#702632]">
+              <ChefHat size={15} />
+              <span>Preparing:</span>
+              <span>
+                {preparing.length > 0
+                  ? preparing.map((t) => `#${t.token_number}`).join(", ")
+                  : "None"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 font-bold text-amber-800">
+              <Clock size={15} />
+              <span>Waiting:</span>
+              <span>
+                {waiting.length > 0
+                  ? waiting.map((t) => `#${t.token_number}`).join(", ")
+                  : "None"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {nextWaitingOrder && (
+              <button
+                type="button"
+                disabled={busyId === nextWaitingOrder.id}
+                onClick={() => handleStatusUpdate(nextWaitingOrder.id, "PREPARING")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#702632] px-4 py-2 text-xs font-bold text-white hover:bg-[#8E3A46] disabled:opacity-50"
+              >
+                <ChefHat size={14} />
+                Start Next (#{nextWaitingOrder.token})
+              </button>
+            )}
+            {nextReadyOrder && (
+              <button
+                type="button"
+                disabled={busyId === nextReadyOrder.id}
+                onClick={() => handleStatusUpdate(nextReadyOrder.id, "READY")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-green-700 px-4 py-2 text-xs font-bold text-white hover:bg-green-800 disabled:opacity-50"
+              >
+                <CheckCircle size={14} />
+                Mark Ready (#{nextReadyOrder.token})
+              </button>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         <div className="order-summary-grid">
           <div className="order-summary-card">
             <ClipboardList size={23} />
@@ -215,7 +328,6 @@ function OrderManagement() {
           </div>
         </div>
 
-        {/* Search and Filter */}
         <div className="order-toolbar">
           <div className="order-search">
             <Search size={18} />
@@ -235,48 +347,99 @@ function OrderManagement() {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
+              <option value="Active">Active Queue (FIFO)</option>
               <option value="All">All Orders</option>
               <option value="Pending">Pending</option>
               <option value="Preparing">Preparing</option>
               <option value="Ready">Ready</option>
               <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
             </select>
           </div>
         </div>
 
-        {/* Orders List */}
         <div className="all-orders-list">
-          {filteredOrders.length > 0 ? (
+          {loading ? (
+            <p className="no-orders">Loading orders...</p>
+          ) : filteredOrders.length > 0 ? (
             filteredOrders.map((order) => {
-              const nextStatus = getNextStatus(order.status);
+              const nextDbStatus = getNextDbStatus(order.rawStatus);
+              const nextLabel = getNextStatusLabel(order.rawStatus);
+              const waitValue =
+                waitInputs[order.id] !== undefined
+                  ? waitInputs[order.id]
+                  : order.estimatedWait;
 
               return (
-                <div className="managed-order" key={order.orderId}>
-                  <OrderCard {...order} />
+                <div className="managed-order" key={order.id}>
+                  <OrderCard
+                    orderId={order.orderId}
+                    token={order.token}
+                    customer={order.customer}
+                    items={order.items}
+                    amount={order.amount}
+                    status={order.status}
+                    time={order.time}
+                  />
 
                   <div className="managed-order-actions">
-                    {nextStatus && (
+                    {order.rawStatus !== "COMPLETED" &&
+                      order.rawStatus !== "CANCELLED" && (
+                        <div className="flex items-center gap-2 rounded-lg border border-[#E8D8D0] bg-[#FAF7F4] px-2.5 py-1.5">
+                          <Timer size={15} className="text-[#8F3043]" />
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            placeholder="Min"
+                            aria-label={`Estimated prep time in minutes for order ${order.orderId}`}
+                            value={waitValue}
+                            onChange={(e) =>
+                              setWaitInputs((prev) => ({
+                                ...prev,
+                                [order.id]: e.target.value,
+                              }))
+                            }
+                            className="w-16 bg-transparent text-xs font-semibold text-[#3A111B] outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === order.id}
+                            onClick={() => handleWaitSave(order.id, order.estimatedWait)}
+                            className="rounded bg-[#3A111B] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#702632] disabled:opacity-50"
+                          >
+                            Set ETA
+                          </button>
+                        </div>
+                      )}
+
+                    {nextDbStatus && (
                       <button
                         type="button"
+                        disabled={busyId === order.id}
                         className="update-order-button"
                         onClick={() =>
-                          updateOrderStatus(order.orderId, nextStatus)
+                          handleStatusUpdate(order.id, nextDbStatus)
                         }
                       >
-                        {`Move to ${nextStatus}`}
+                        {`Move to ${nextLabel}`}
                         <ArrowRight size={16} />
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      className="delete-order-button"
-                      title="Delete order"
-                      onClick={() => deleteOrder(order.orderId)}
-                    >
-                      <Trash2 size={17} />
-                      Delete
-                    </button>
+                    {order.rawStatus !== "COMPLETED" &&
+                      order.rawStatus !== "CANCELLED" && (
+                        <button
+                          type="button"
+                          disabled={busyId === order.id}
+                          className="delete-order-button"
+                          title="Cancel order"
+                          onClick={() => handleCancelOrder(order.id)}
+                        >
+                          <XCircle size={17} />
+                          Cancel
+                        </button>
+                      )}
                   </div>
                 </div>
               );

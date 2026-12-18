@@ -1,84 +1,168 @@
-
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, Award } from "lucide-react";
 
 import AdminNavbar from "../../components/admin/AdminNavbar";
 import StatCard from "../../components/admin/StatCard";
 import AnalyticsChart from "../../components/admin/AnalyticsChart";
+import { getAllOrders } from "../../services/adminService";
+import { getAllMenuItems } from "../../services/menuService";
+import { subscribeToAllOrders } from "../../services/realtimeService";
 
 import "./Analytics.css";
 
 function Analytics() {
   const [period, setPeriod] = useState("week");
+  const [rawOrders, setRawOrders] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const todayRevenue = [
-    { day: "9 AM", revenue: 400 },
-    { day: "10 AM", revenue: 600 },
-    { day: "11 AM", revenue: 500 },
-    { day: "12 PM", revenue: 800 },
-    { day: "1 PM", revenue: 700 },
-    { day: "2 PM", revenue: 900 },
-  ];
+  const loadAnalytics = useCallback(async () => {
+    try {
+      const [ordersData, menuData] = await Promise.all([
+        getAllOrders(),
+        getAllMenuItems().catch(() => []),
+      ]);
+      setRawOrders(ordersData || []);
+      setMenuItems(menuData || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to load analytics.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const todayOrders = [
-    { day: "9 AM", orders: 4 },
-    { day: "10 AM", orders: 6 },
-    { day: "11 AM", orders: 5 },
-    { day: "12 PM", orders: 8 },
-    { day: "1 PM", orders: 7 },
-    { day: "2 PM", orders: 9 },
-  ];
+  const [referenceNow] = useState(() => new Date());
 
-  const weeklyRevenue = [
-    { day: "Mon", revenue: 3200 },
-    { day: "Tue", revenue: 4500 },
-    { day: "Wed", revenue: 3800 },
-    { day: "Thu", revenue: 5200 },
-    { day: "Fri", revenue: 6100 },
-    { day: "Sat", revenue: 4800 },
-    { day: "Sun", revenue: 5500 },
-  ];
+  useEffect(() => {
+    let active = true;
 
-  const weeklyOrders = [
-    { day: "Mon", orders: 35 },
-    { day: "Tue", orders: 42 },
-    { day: "Wed", orders: 38 },
-    { day: "Thu", orders: 55 },
-    { day: "Fri", orders: 65 },
-    { day: "Sat", orders: 48 },
-    { day: "Sun", orders: 58 },
-  ];
+    async function init() {
+      if (active) await loadAnalytics();
+    }
 
-  const monthlyRevenue = [
-    { day: "Week 1", revenue: 28000 },
-    { day: "Week 2", revenue: 31500 },
-    { day: "Week 3", revenue: 34200 },
-    { day: "Week 4", revenue: 33100 },
-  ];
+    init();
 
-  const monthlyOrders = [
-    { day: "Week 1", orders: 290 },
-    { day: "Week 2", orders: 315 },
-    { day: "Week 3", orders: 348 },
-    { day: "Week 4", orders: 341 },
-  ];
+    const unsubscribe = subscribeToAllOrders(() => {
+      loadAnalytics();
+    });
 
-  const periodData = {
-    today: {
-      revenue: todayRevenue,
-      orders: todayOrders,
-    },
-    week: {
-      revenue: weeklyRevenue,
-      orders: weeklyOrders,
-    },
-    month: {
-      revenue: monthlyRevenue,
-      orders: monthlyOrders,
-    },
-  };
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [loadAnalytics]);
 
-  const selectedData = periodData[period];
+  const menuById = useMemo(() => {
+    const map = new Map();
+    menuItems.forEach((item) => map.set(item.id, item));
+    return map;
+  }, [menuItems]);
+
+  const validOrders = useMemo(
+    () =>
+      rawOrders.filter(
+        (order) => String(order.status || "").toUpperCase() !== "CANCELLED"
+      ),
+    [rawOrders]
+  );
+
+  const selectedData = useMemo(() => {
+    const startOfToday = new Date(
+      referenceNow.getFullYear(),
+      referenceNow.getMonth(),
+      referenceNow.getDate()
+    );
+
+    if (period === "today") {
+      const buckets = new Map();
+      for (let hour = 8; hour <= 20; hour += 1) {
+        const label =
+          hour === 12
+            ? "12 PM"
+            : hour > 12
+            ? `${hour - 12} PM`
+            : `${hour} AM`;
+        buckets.set(hour, { day: label, revenue: 0, orders: 0 });
+      }
+
+      validOrders.forEach((order) => {
+        const created = new Date(order.created_at);
+        if (created >= startOfToday) {
+          const hour = created.getHours();
+          const entry = buckets.get(hour) || {
+            day: `${hour}:00`,
+            revenue: 0,
+            orders: 0,
+          };
+          entry.revenue += Number(order.total_amount ?? order.total ?? 0);
+          entry.orders += 1;
+          buckets.set(hour, entry);
+        }
+      });
+
+      const list = Array.from(buckets.values());
+      return { revenue: list, orders: list };
+    }
+
+    if (period === "week") {
+      const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const weekAgo = new Date(startOfToday);
+      weekAgo.setDate(weekAgo.getDate() - 6);
+
+      const buckets = [];
+      for (let i = 0; i < 7; i += 1) {
+        const d = new Date(weekAgo);
+        d.setDate(weekAgo.getDate() + i);
+        buckets.push({
+          key: d.toLocaleDateString("en-CA"),
+          day: dayLabels[d.getDay()],
+          revenue: 0,
+          orders: 0,
+        });
+      }
+
+      const byKey = new Map(buckets.map((b) => [b.key, b]));
+      validOrders.forEach((order) => {
+        const key = new Date(order.created_at).toLocaleDateString("en-CA");
+        const entry = byKey.get(key);
+        if (entry) {
+          entry.revenue += Number(order.total_amount ?? order.total ?? 0);
+          entry.orders += 1;
+        }
+      });
+
+      return { revenue: buckets, orders: buckets };
+    }
+
+    // month (last 4 weeks)
+    const monthBuckets = [
+      { day: "Week 1", revenue: 0, orders: 0 },
+      { day: "Week 2", revenue: 0, orders: 0 },
+      { day: "Week 3", revenue: 0, orders: 0 },
+      { day: "Week 4", revenue: 0, orders: 0 },
+    ];
+
+    const monthStart = new Date(startOfToday);
+    monthStart.setDate(monthStart.getDate() - 27);
+
+    validOrders.forEach((order) => {
+      const created = new Date(order.created_at);
+      if (created >= monthStart) {
+        const diffDays = Math.floor(
+          (created - monthStart) / (1000 * 60 * 60 * 24)
+        );
+        const weekIndex = Math.min(3, Math.max(0, Math.floor(diffDays / 7)));
+        monthBuckets[weekIndex].revenue += Number(
+          order.total_amount ?? order.total ?? 0
+        );
+        monthBuckets[weekIndex].orders += 1;
+      }
+    });
+
+    return { revenue: monthBuckets, orders: monthBuckets };
+  }, [period, validOrders, referenceNow]);
 
   const totalRevenue = selectedData.revenue.reduce(
     (total, item) => total + item.revenue,
@@ -91,21 +175,28 @@ function Analytics() {
   );
 
   const averageOrderValue =
-    totalOrders > 0
-      ? Math.round(totalRevenue / totalOrders)
-      : 0;
+    totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
 
-  const popularItems = [
-    { name: "Coffee", sales: 85 },
-    { name: "Samosa", sales: 72 },
-    { name: "Veg Puff", sales: 64 },
-    { name: "Lemon Tea", sales: 58 },
-    { name: "Chicken Cutlet", sales: 46 },
-  ];
+  const popularItems = useMemo(() => {
+    const counts = new Map();
+    validOrders.forEach((order) => {
+      (order.order_items || []).forEach((item) => {
+        const menu = menuById.get(item.menu_item_id);
+        const name = item.item_name || item.name || menu?.name || "Food Item";
+        counts.set(name, (counts.get(name) || 0) + Number(item.quantity || 1));
+      });
+    });
 
-  const highestSales = Math.max(
-    ...popularItems.map((item) => item.sales)
-  );
+    return Array.from(counts.entries())
+      .map(([name, sales]) => ({ name, sales }))
+      .sort((a, b) => b.sales - a.sales)
+      .slice(0, 5);
+  }, [validOrders, menuById]);
+
+  const highestSales =
+    popularItems.length > 0
+      ? Math.max(...popularItems.map((item) => item.sales))
+      : 1;
 
   const formatCurrency = (amount) =>
     `₹${amount.toLocaleString("en-IN")}`;
@@ -124,11 +215,17 @@ function Analytics() {
       />
 
       <main className="analytics-content">
+        {error && (
+          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         <div className="analytics-heading">
           <div>
             <h2>Performance Overview</h2>
             <p>
-              Here's how your canteen is performing during{" "}
+              Here&apos;s how your canteen is performing during{" "}
               {periodLabel.toLowerCase()}.
             </p>
           </div>
@@ -148,31 +245,30 @@ function Analytics() {
           </div>
         </div>
 
-        {/* Statistics */}
         <section className="analytics-stats">
           <StatCard
             title="Total Revenue"
-            value={formatCurrency(totalRevenue)}
-            change="Sample data"
+            value={loading ? "..." : formatCurrency(totalRevenue)}
+            change="Live data"
             icon="revenue"
             color="orange"
             period={periodLabel}
-            changeLabel="Demo figures"
+            changeLabel="From canteen orders"
           />
 
           <StatCard
             title="Total Orders"
-            value={totalOrders}
-            change="Sample data"
+            value={loading ? "..." : totalOrders}
+            change="Live data"
             icon="orders"
             color="blue"
             period={periodLabel}
-            changeLabel="Demo figures"
+            changeLabel="From canteen orders"
           />
 
           <StatCard
             title="Average Order Value"
-            value={formatCurrency(averageOrderValue)}
+            value={loading ? "..." : formatCurrency(averageOrderValue)}
             change="Per order"
             icon="completed"
             color="green"
@@ -181,7 +277,6 @@ function Analytics() {
           />
         </section>
 
-        {/* Charts */}
         <section className="analytics-charts">
           <AnalyticsChart
             title={`${periodLabel} Revenue (₹)`}
@@ -198,46 +293,44 @@ function Analytics() {
           />
         </section>
 
-        {/* Top Selling Items */}
         <section className="analytics-popular-section">
           <div className="analytics-section-heading">
             <div>
               <h2>Top Selling Items</h2>
-              <p>Popular food items based on sample sales.</p>
+              <p>Popular food items based on live order volume.</p>
             </div>
 
             <Award size={22} />
           </div>
 
           <div className="analytics-popular-list">
-            {popularItems.map((item, index) => (
-              <div
-                className="analytics-popular-item"
-                key={item.name}
-              >
-                <div className="analytics-popular-info">
-                  <span className="analytics-item-rank">
-                    #{index + 1}
-                  </span>
+            {popularItems.length > 0 ? (
+              popularItems.map((item, index) => (
+                <div className="analytics-popular-item" key={item.name}>
+                  <div className="analytics-popular-info">
+                    <span className="analytics-item-rank">
+                      #{index + 1}
+                    </span>
 
-                  <div>
-                    <h4>{item.name}</h4>
-                    <p>{item.sales} orders</p>
+                    <div>
+                      <h4>{item.name}</h4>
+                      <p>{item.sales} ordered</p>
+                    </div>
+                  </div>
+
+                  <div className="analytics-sales-bar">
+                    <div
+                      className="analytics-sales-progress"
+                      style={{
+                        width: `${(item.sales / highestSales) * 100}%`,
+                      }}
+                    />
                   </div>
                 </div>
-
-                <div className="analytics-sales-bar">
-                  <div
-                    className="analytics-sales-progress"
-                    style={{
-                      width: `${
-                        (item.sales / highestSales) * 100
-                      }%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-sm text-[#8B7774]">No sales data available yet.</p>
+            )}
           </div>
         </section>
       </main>

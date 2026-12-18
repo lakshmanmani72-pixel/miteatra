@@ -1,177 +1,99 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import StudentNavbar from '../../components/student/StudentNavbar'
 import FoodCard from '../../components/student/FoodCard'
 import CategoryFilter from '../../components/student/CategoryFilter'
 import SearchBar from '../../components/student/SearchBar'
-
-const menuItems = [
-  {
-    id: 1,
-    name: 'Lemon Tea',
-    description: 'Refreshing lemon-flavoured hot tea',
-    price: 15,
-    category: 'Beverages',
-    tag: 'Refreshing',
-    image: 'https://images.pexels.com/photos/9303149/pexels-photo-9303149.jpeg?auto=compress&cs=tinysrgb&w=800',
-  },
-  {
-    id: 2,
-    name: 'Tea',
-    description: 'Classic freshly brewed tea',
-    price: 15,
-    category: 'Beverages',
-    tag: 'Classic',
-    image: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=600',
-  },
-  {
-    id: 3,
-    name: 'Coffee',
-    description: 'Fresh hot coffee',
-    price: 15,
-    category: 'Beverages',
-    tag: 'Popular',
-    image: 'https://images.pexels.com/photos/312418/pexels-photo-312418.jpeg?auto=compress&cs=tinysrgb&w=800',
-  },
-  {
-    id: 4,
-    name: 'Hot Chocolate',
-    description: 'Warm and creamy chocolate drink',
-    price: 20,
-    category: 'Beverages',
-    tag: 'Special',
-    image: 'https://d1w7312wesee68.cloudfront.net/9l-LBt9_hCFm_Qjqx8y6s3G2mPGboxlN9J452k0sc60/resize%3Afit%3A720%3A720/plain/s3%3A/toasttab/menu_service/restaurants/89bf67b3-328f-456b-8ef3-cb3e0599f2c3/MenuItem/f7388701-a3e5-4250-80bc-c16e4b331fc1.png',
-  },
-  {
-    id: 5,
-    name: 'Veg Puff',
-    description: 'Crispy pastry filled with vegetables',
-    price: 12,
-    category: 'Snacks',
-    tag: 'Crispy',
-    image: 'https://spicecravings.com/wp-content/uploads/2019/01/Vegetable-Curry-Puff-1-500x500.jpg',
-  },
-  {
-    id: 6,
-    name: 'Egg Puff',
-    description: 'Flaky puff pastry with egg filling',
-    price: 18,
-    category: 'Snacks',
-    tag: 'Popular',
-    image: 'https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/egg_puff.jpg',
-  },
-  {
-    id: 7,
-    name: 'Jam Bun',
-    description: 'Soft bun with sweet jam filling',
-    price: 15,
-    category: 'Snacks',
-    tag: 'Sweet',
-    image: 'https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto/FOOD_CATALOG/IMAGES/CMS/2026/3/23/35e7a8d8-0111-4020-a996-43f5029f3056_46c8652d-76df-4dc6-9ed5-40053b928684.jpg',
-  },
-  {
-    id: 8,
-    name: 'Honey Bun',
-    description: 'Soft and delicious honey bun',
-    price: 20,
-    category: 'Snacks',
-    tag: 'Sweet',
-    image: 'https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/honey_bun.jpg',
-  },
-  {
-    id: 9,
-    name: 'Samosa',
-    description: 'Golden crispy triangular snack',
-    price: 10,
-    category: 'Snacks',
-    tag: 'Bestseller',
-    image: 'https://images.unsplash.com/photo-1601050690117-94f5f6fa8bd7?w=800',
-  },
-  {
-    id: 10,
-    name: 'Veg Cutlet',
-    description: 'Crispy vegetable cutlet',
-    price: 12,
-    category: 'Snacks',
-    tag: 'Crispy',
-    image: 'https://cf-img-a-in.tosshub.com/lingo/itml/images/story/202603/69aabe1bb129f-easy-veg-cutlet-recipe-064422713-16x9.jpg?size=690%3A388',
-  },
-  {
-    id: 11,
-    name: 'Chicken Cutlet',
-    description: 'Delicious crispy chicken cutlet',
-    price: 18,
-    category: 'Snacks',
-    tag: 'Special',
-    image: 'https://images.unsplash.com/photo-1562967914-608f82629710?w=600',
-  },
-  {
-    id: 12,
-    name: 'Vanilla Ice Cream',
-    description: 'Smooth and creamy vanilla flavour',
-    price: 10,
-    category: 'Ice Cream',
-    tag: 'Classic',
-    image: 'https://arunicecreams.in/images/tubs/latest/CUPS-125ML-WITH-SCOOP-VANILLA.jpg',
-  },
-  {
-    id: 13,
-    name: 'Chocolate Ice Cream',
-    description: 'Rich chocolate ice cream',
-    price: 20,
-    category: 'Ice Cream',
-    tag: 'Chocolate',
-    image: 'https://arunicecreams.in/images/tubs/latest/TUBS-500ML-WITH-SCOOP-CHOCOLATE.jpg',
-  },
-  {
-    id: 14,
-    name: 'Blueberry Ice Cream',
-    description: 'Fruity blueberry ice cream',
-    price: 30,
-    category: 'Ice Cream',
-    tag: 'Fruity',
-    image: 'https://arunicecreams.in/images/tubs/latest/TUBS-1000ML-WITH-SCOOP-BLUEBERRY-CHEESE-DUET.jpg',
-  },
-  {
-    id: 15,
-    name: 'Butterscotch Ice Cream',
-    description: 'Creamy butterscotch flavour',
-    price: 40,
-    category: 'Ice Cream',
-    tag: 'Special',
-    image: 'https://arunicecreams.in/images/tubs/latest/CUPS-125ML-WITH-SCOOP-BUTTERSCOTCH.jpg',
-  },
-  {
-    id: 16,
-    name: 'Black Forest Pastry',
-    description: 'Chocolate pastry with creamy layers',
-    price: 20,
-    category: 'Desserts',
-    tag: 'Sweet',
-    image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600',
-  },
-]
-
-const categories = [
-  'All',
-  'Beverages',
-  'Snacks',
-  'Ice Cream',
-  'Desserts',
-]
+import { getAvailableMenuItems, getCategories } from '../../services/menuService'
+import { getFoodImage } from '../../utils/foodImages'
 
 function Menu() {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
+  const [menuItems, setMenuItems] = useState([])
+  const [categoryList, setCategoryList] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    async function loadMenu() {
+      const [catsResult, itemsResult] = await Promise.allSettled([
+        getCategories(),
+        getAvailableMenuItems(),
+      ])
+
+      if (!active) return
+
+      if (catsResult.status === 'fulfilled') {
+        setCategoryList(catsResult.value || [])
+      }
+
+      if (itemsResult.status === 'fulfilled') {
+        setMenuItems(itemsResult.value || [])
+        setError('')
+      } else {
+        setError(
+          itemsResult.reason?.message || 'Unable to load menu items.'
+        )
+      }
+
+      setLoading(false)
+    }
+
+    loadMenu()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const categoryNameById = useMemo(() => {
+    const map = new Map()
+    categoryList.forEach((cat) => {
+      map.set(cat.id, cat.name)
+    })
+    return map
+  }, [categoryList])
+
+  const categories = useMemo(() => {
+    const namesFromTable = categoryList.map((cat) => cat.name).filter(Boolean)
+    if (namesFromTable.length > 0) {
+      return ['All', ...namesFromTable]
+    }
+    const namesFromItems = Array.from(
+      new Set(
+        menuItems
+          .map((item) => item.category || item.category_name)
+          .filter(Boolean)
+      )
+    )
+    return ['All', ...namesFromItems]
+  }, [categoryList, menuItems])
 
   const filteredItems = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
     return menuItems.filter((item) => {
-      const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase())
+      const itemName = item.name || item.item_name || ''
+      const itemCategoryName =
+        categoryNameById.get(item.category_id) ||
+        item.category ||
+        item.category_name ||
+        ''
+
+      const matchesSearch =
+        !query ||
+        itemName.toLowerCase().includes(query) ||
+        item.description?.toLowerCase().includes(query)
+
       const matchesCategory =
-        selectedCategory === 'All' || item.category === selectedCategory
+        selectedCategory === 'All' || itemCategoryName === selectedCategory
 
       return matchesSearch && matchesCategory
     })
-  }, [search, selectedCategory])
+  }, [menuItems, categoryNameById, search, selectedCategory])
 
   return (
     <div className="min-h-screen bg-[#F7F0EA]">
@@ -215,27 +137,50 @@ function Menu() {
           </p>
         </div>
 
-        {filteredItems.length > 0 ? (
+        {loading ? (
+          <div className="rounded-2xl border border-[#E8D8D0] bg-white p-12 text-center">
+            <RefreshCw className="mx-auto animate-spin text-[#8F3043]" />
+            <p className="mt-4 text-[#8A7472]">Loading canteen menu...</p>
+          </div>
+        ) : error ? (
+          <div className="rounded-2xl border border-[#E8D8D0] bg-white p-12 text-center">
+            <p className="text-red-600 font-semibold">{error}</p>
+          </div>
+        ) : filteredItems.length > 0 ? (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredItems.map((item) => (
-              <FoodCard
-                key={item.id}
-		id={item.id}
-                name={item.name}
-                description={item.description}
-                price={item.price}
-                image={item.image}
-                tag={item.tag}
-              />
-            ))}
+            {filteredItems.map((item) => {
+              const categoryLabel =
+                categoryNameById.get(item.category_id) ||
+                item.category ||
+                item.category_name
+
+              return (
+                <FoodCard
+                  key={item.id}
+                  id={item.id}
+                  name={item.name || item.item_name}
+                  description={item.description}
+                  price={item.price}
+                  image={getFoodImage(item, categoryLabel)}
+                  tag={item.tag || categoryLabel}
+                  isAvailable={
+                    item.is_available !== false && item.available !== false
+                  }
+                />
+              )
+            })}
           </div>
         ) : (
           <div className="rounded-2xl border border-[#E8D8D0] bg-white p-12 text-center">
             <h3 className="text-xl font-semibold text-[#3A111B]">
-              No items found
+              {menuItems.length === 0
+                ? 'No menu items in Supabase yet'
+                : 'No items found'}
             </h3>
             <p className="mt-2 text-[#8A7472]">
-              Try searching for something else.
+              {menuItems.length === 0
+                ? 'Add items from the Admin Menu Management / Add Food page or seed your Supabase menu_items table.'
+                : 'Try searching for something else.'}
             </p>
           </div>
         )}

@@ -5,13 +5,26 @@ export async function getTodayTokens() {
 
   const { data, error } = await supabase
     .from("orders")
-    .select("token_number, status, created_at")
+    .select("id, token_number, status, estimated_wait, created_at")
     .eq("token_date", today)
     .order("token_number", { ascending: true });
 
-  if (error) throw error;
+  if (!error) {
+    return data || [];
+  }
 
-  return data;
+  // Fallback to created_at window for today if token_date column is absent
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const fallback = await supabase
+    .from("orders")
+    .select("id, token_number, status, estimated_wait, created_at")
+    .gte("created_at", startOfDay.toISOString())
+    .order("token_number", { ascending: true });
+
+  if (fallback.error) throw fallback.error;
+  return fallback.data || [];
 }
 
 export async function getNextTokenNumber() {

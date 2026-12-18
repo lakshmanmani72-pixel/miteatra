@@ -22,9 +22,9 @@ function OrderColumn({
 
       <div className="order-column-list">
         {orders.length > 0 ? (
-          orders.map((order) => (
+          orders.map((order, index) => (
             <OrderCard
-              key={order.orderId}
+              key={order.id || order.orderId || index}
               orderId={order.orderId}
               customer={order.customer}
               items={order.items}

@@ -1,5 +1,5 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -13,195 +13,167 @@ import {
 } from "lucide-react";
 
 import AdminNavbar from "../../components/admin/AdminNavbar";
+import {
+  deleteMenuItem,
+  getAllMenuItems,
+  getCategories,
+  updateMenuItem,
+} from "../../services/menuService";
+import { DEFAULT_FOOD_IMAGE, getFoodImage } from "../../utils/foodImages";
 import "./MenuManagement.css";
 
-const STORAGE_KEY = "miteatraMenuItems";
-
-// Default images for the original menu items
-const FOOD_IMAGES = {
-  "Lemon Tea":
-    "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=600&q=80",
-  Coffee:
-    "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=80",
-  "Hot Chocolate":
-    "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=600&q=80",
-  "Veg Cutlet":
-    "https://images.unsplash.com/photo-1547592180-85f173990554?w=600&q=80",
-  Samosa:
-    "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&q=80",
-  "Egg Puffs":
-    "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80",
-  "Veg Puff":
-    "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&q=80",
-  "Chicken Cutlet":
-    "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=600&q=80",
-  "Vanilla Ice Cream":
-    "https://images.unsplash.com/photo-1501446529957-6226bd447c46?w=600&q=80",
-  "Chocolate Ice Cream":
-    "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&q=80",
-  "Butterscotch Ice Cream":
-    "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?w=600&q=80",
-  "Black Forest Pastry":
-    "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600&q=80",
-  "Honey Bun":
-    "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80",
-  "Jam Bun":
-    "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&q=80",
-};
-
-const initialMenuItems = [
-  { id: 1, name: "Lemon Tea", category: "Beverages", price: null, available: true },
-  { id: 2, name: "Coffee", category: "Beverages", price: null, available: true },
-  { id: 3, name: "Hot Chocolate", category: "Beverages", price: null, available: true },
-  { id: 4, name: "Veg Cutlet", category: "Snacks", price: null, available: true },
-  { id: 5, name: "Samosa", category: "Snacks", price: null, available: true },
-  { id: 6, name: "Egg Puffs", category: "Snacks", price: null, available: true },
-  { id: 7, name: "Veg Puff", category: "Snacks", price: null, available: true },
-  { id: 8, name: "Chicken Cutlet", category: "Snacks", price: null, available: true },
-  { id: 9, name: "Vanilla Ice Cream", category: "Ice Cream", price: null, available: true },
-  { id: 10, name: "Chocolate Ice Cream", category: "Ice Cream", price: null, available: true },
-  { id: 11, name: "Butterscotch Ice Cream", category: "Ice Cream", price: null, available: true },
-  { id: 12, name: "Black Forest Pastry", category: "Bakery & Desserts", price: null, available: true },
-  { id: 13, name: "Honey Bun", category: "Bakery & Desserts", price: null, available: true },
-  { id: 14, name: "Jam Bun", category: "Bakery & Desserts", price: null, available: true },
-];
-
-function getInitialMenu() {
-  try {
-    const savedItems = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) || "[]"
-    );
-
-    if (!Array.isArray(savedItems)) {
-      return initialMenuItems;
-    }
-
-    const mergedItems = [...initialMenuItems];
-
-    savedItems.forEach((savedItem) => {
-      if (!savedItem || !savedItem.name) return;
-
-      const existingIndex = mergedItems.findIndex(
-        (item) =>
-          item.name.toLowerCase() ===
-          savedItem.name.toLowerCase()
-      );
-
-      if (existingIndex !== -1) {
-        mergedItems[existingIndex] = {
-          ...mergedItems[existingIndex],
-          ...savedItem,
-        };
-      } else {
-        mergedItems.push(savedItem);
-      }
-    });
-
-    return mergedItems;
-  } catch (error) {
-    console.error("Unable to load menu:", error);
-    return initialMenuItems;
-  }
-}
-
 function MenuManagement() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [menuItems, setMenuItems] = useState(getInitialMenu);
+  const [menuItems, setMenuItems] = useState([]);
+  const [categoryList, setCategoryList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState(null);
 
   const [editingId, setEditingId] = useState(null);
   const [editingPrice, setEditingPrice] = useState("");
 
-  const categories = [
-    "All",
-    "Beverages",
-    "Snacks",
-    "Ice Cream",
-    "Bakery & Desserts",
-  ];
+  const loadMenu = useCallback(async () => {
+    try {
+      const [cats, items] = await Promise.all([
+        getCategories(),
+        getAllMenuItems(),
+      ]);
+      setCategoryList(cats || []);
+      setMenuItems(items || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to load menu items.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(menuItems)
-      );
-    } catch (error) {
-      console.error("Unable to save menu:", error);
-    }
-  }, [menuItems]);
+    let active = true;
 
-  const filteredItems = menuItems.filter((item) => {
+    async function init() {
+      if (active) await loadMenu();
+    }
+
+    init();
+
+    return () => {
+      active = false;
+    };
+  }, [loadMenu]);
+
+  const categoryNameById = useMemo(() => {
+    const map = new Map();
+    categoryList.forEach((cat) => map.set(cat.id, cat.name));
+    return map;
+  }, [categoryList]);
+
+  const categories = useMemo(
+    () => ["All", ...categoryList.map((c) => c.name).filter(Boolean)],
+    [categoryList]
+  );
+
+  const normalizedItems = useMemo(
+    () =>
+      menuItems.map((item) => {
+        const categoryName =
+          categoryNameById.get(item.category_id) || item.category || "Menu";
+        return {
+          ...item,
+          categoryName,
+          available: item.is_available !== false,
+          imageSrc: getFoodImage(item, categoryName),
+        };
+      }),
+    [menuItems, categoryNameById]
+  );
+
+  const filteredItems = normalizedItems.filter((item) => {
     const matchesSearch = item.name
-      .toLowerCase()
+      ?.toLowerCase()
       .includes(search.toLowerCase());
 
     const matchesCategory =
-      category === "All" || item.category === category;
+      category === "All" || item.categoryName === category;
 
     return matchesSearch && matchesCategory;
   });
 
-  const availableCount = menuItems.filter(
-    (item) => item.available
-  ).length;
-
-  const unavailableCount =
-    menuItems.length - availableCount;
+  const availableCount = normalizedItems.filter((item) => item.available).length;
+  const unavailableCount = normalizedItems.length - availableCount;
 
   const startEditing = (item) => {
     setEditingId(item.id);
-    setEditingPrice(item.price ?? "");
+    setEditingPrice(item.price != null ? String(item.price) : "");
   };
 
-  const savePrice = (id) => {
+  const savePrice = async (id) => {
     const numericPrice = Number(editingPrice);
 
     if (
-      editingPrice.trim() === "" ||
+      String(editingPrice).trim() === "" ||
       !Number.isFinite(numericPrice) ||
       numericPrice <= 0
     ) {
-      alert("Please enter a valid price.");
+      setError("Please enter a valid positive price.");
       return;
     }
 
-    setMenuItems((previousItems) =>
-      previousItems.map((item) =>
-        item.id === id
-          ? { ...item, price: numericPrice }
-          : item
-      )
-    );
-
-    setEditingId(null);
-    setEditingPrice("");
+    setBusyId(id);
+    setError("");
+    try {
+      const updated = await updateMenuItem(id, { price: numericPrice });
+      setMenuItems((previousItems) =>
+        previousItems.map((item) => (item.id === id ? updated : item))
+      );
+      setEditingId(null);
+      setEditingPrice("");
+    } catch (err) {
+      setError(err.message || "Unable to update price.");
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const toggleAvailability = (id) => {
-    setMenuItems((previousItems) =>
-      previousItems.map((item) =>
-        item.id === id
-          ? { ...item, available: !item.available }
-          : item
-      )
-    );
+  const toggleAvailability = async (item) => {
+    setBusyId(item.id);
+    setError("");
+    try {
+      const updated = await updateMenuItem(item.id, {
+        is_available: !item.available,
+      });
+      setMenuItems((previousItems) =>
+        previousItems.map((row) => (row.id === item.id ? updated : row))
+      );
+    } catch (err) {
+      setError(err.message || "Unable to update availability.");
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const deleteItem = (id) => {
+  const deleteItem = async (id) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this food item?"
     );
 
     if (!confirmDelete) return;
 
-    setMenuItems((previousItems) =>
-      previousItems.filter((item) => item.id !== id)
-    );
-  };
-
-  const addMenuItem = () => {
-    window.location.href = "/src/admin-preview.html";
+    setBusyId(id);
+    setError("");
+    try {
+      await deleteMenuItem(id);
+      setMenuItems((previousItems) =>
+        previousItems.filter((item) => item.id !== id)
+      );
+    } catch (err) {
+      setError(err.message || "Unable to delete menu item.");
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -209,6 +181,7 @@ function MenuManagement() {
       <AdminNavbar
         title="Menu Management"
         subtitle="Manage your canteen food items and availability."
+        onSearch={setSearch}
       />
 
       <main className="menu-management-content">
@@ -219,20 +192,27 @@ function MenuManagement() {
           </div>
 
           <button
+            type="button"
             className="add-menu-button"
-            onClick={addMenuItem}
+            onClick={() => navigate("/admin/add-food")}
           >
             <Plus size={18} />
             Add Food Item
           </button>
         </div>
 
+        {error && (
+          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         <div className="menu-stats">
           <div className="menu-stat-card">
             <ShoppingBag size={23} />
             <div>
               <span>Total Items</span>
-              <h3>{menuItems.length}</h3>
+              <h3>{normalizedItems.length}</h3>
             </div>
           </div>
 
@@ -279,122 +259,134 @@ function MenuManagement() {
           </div>
         </div>
 
-        <div className="menu-items-grid">
-          {filteredItems.length > 0 ? (
-            filteredItems.map((item) => (
-              <div className="menu-item-card" key={item.id}>
-                <div className="food-icon">
-                  <span className="food-image-fallback">
-                    <UtensilsCrossed size={25} />
-                  </span>
-
-                  <img
-                    src={item.image || FOOD_IMAGES[item.name]}
-                    alt={item.name}
-                    className="menu-food-image"
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
-                  />
-                </div>
-
-                <div className="menu-item-details">
-                  <div className="menu-item-title-row">
-                    <h3>{item.name}</h3>
-
-                    <span
-                      className={
-                        item.available
-                          ? "available-badge"
-                          : "unavailable-badge"
-                      }
-                    >
-                      {item.available
-                        ? "Available"
-                        : "Unavailable"}
+        {loading ? (
+          <div className="empty-menu">
+            <p>Loading menu items...</p>
+          </div>
+        ) : (
+          <div className="menu-items-grid">
+            {filteredItems.length > 0 ? (
+              filteredItems.map((item) => (
+                <div className="menu-item-card" key={item.id}>
+                  <div className="food-icon">
+                    <span className="food-image-fallback">
+                      <UtensilsCrossed size={25} />
                     </span>
+
+                    {item.imageSrc && (
+                      <img
+                        src={item.imageSrc}
+                        alt={item.name}
+                        className="menu-food-image"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_FOOD_IMAGE) {
+                            e.currentTarget.src = DEFAULT_FOOD_IMAGE;
+                          } else {
+                            e.currentTarget.style.display = "none";
+                          }
+                        }}
+                      />
+                    )}
                   </div>
 
-                  <p className="menu-item-category">
-                    {item.category}
-                  </p>
+                  <div className="menu-item-details">
+                    <div className="menu-item-title-row">
+                      <h3>{item.name}</h3>
 
-                  {item.description && (
-                    <p className="menu-item-description">
-                      {item.description}
-                    </p>
-                  )}
-
-                  <div className="menu-item-bottom">
-                    {editingId === item.id ? (
-                      <div className="edit-price-area">
-                        <input
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          value={editingPrice}
-                          onChange={(e) =>
-                            setEditingPrice(e.target.value)
-                          }
-                          placeholder="Price"
-                        />
-
-                        <button
-                          onClick={() => savePrice(item.id)}
-                        >
-                          Save
-                        </button>
-
-                        <button
-                          onClick={() => setEditingId(null)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <strong className="menu-item-price">
-                        {item.price != null
-                          ? `₹${item.price}`
-                          : "Price not set"}
-                      </strong>
-                    )}
-
-                    <div className="menu-item-actions">
-                      <button
-                        title="Edit price"
-                        onClick={() => startEditing(item)}
-                      >
-                        <Pencil size={16} />
-                      </button>
-
-                      <button
-                        title="Toggle availability"
-                        onClick={() =>
-                          toggleAvailability(item.id)
+                      <span
+                        className={
+                          item.available
+                            ? "available-badge"
+                            : "unavailable-badge"
                         }
                       >
-                        <Power size={16} />
-                      </button>
+                        {item.available ? "Available" : "Unavailable"}
+                      </span>
+                    </div>
 
-                      <button
-                        title="Delete item"
-                        onClick={() => deleteItem(item.id)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                    <p className="menu-item-category">{item.categoryName}</p>
+
+                    {item.description && (
+                      <p className="menu-item-description">
+                        {item.description}
+                      </p>
+                    )}
+
+                    <div className="menu-item-bottom">
+                      {editingId === item.id ? (
+                        <div className="edit-price-area">
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={editingPrice}
+                            onChange={(e) => setEditingPrice(e.target.value)}
+                            placeholder="Price"
+                          />
+
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => savePrice(item.id)}
+                          >
+                            Save
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <strong className="menu-item-price">
+                          {item.price != null
+                            ? `₹${item.price}`
+                            : "Price not set"}
+                        </strong>
+                      )}
+
+                      <div className="menu-item-actions">
+                        <button
+                          type="button"
+                          title="Edit price"
+                          onClick={() => startEditing(item)}
+                        >
+                          <Pencil size={16} />
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Toggle availability"
+                          disabled={busyId === item.id}
+                          onClick={() => toggleAvailability(item)}
+                        >
+                          <Power size={16} />
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Delete item"
+                          disabled={busyId === item.id}
+                          onClick={() => deleteItem(item.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
+              ))
+            ) : (
+              <div className="empty-menu">
+                <UtensilsCrossed size={35} />
+                <h3>No food items found</h3>
+                <p>Try another search or category.</p>
               </div>
-            ))
-          ) : (
-            <div className="empty-menu">
-              <UtensilsCrossed size={35} />
-              <h3>No food items found</h3>
-              <p>Try another search or category.</p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </main>
     </div>
   );

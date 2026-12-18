@@ -1,32 +1,71 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, CreditCard, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, Check, Copy, CreditCard, QrCode, ShoppingBag } from 'lucide-react'
 import StudentNavbar from '../../components/student/StudentNavbar'
 import { useCart } from '../../context/CartContext'
 import { initiatePayment } from '../../services/paymentService'
+import { getAvailableMenuItems } from '../../services/menuService'
+import { useLiveQueue } from '../../hooks/useLiveQueue'
 import '../../components/student/StudentTheme.css'
 
 export default function Checkout() {
   const { cartItems, cartTotal, clearCart } = useCart()
+  const { nextToken, activeCount, loading: queueLoading } = useLiveQueue()
   const navigate = useNavigate()
 
   const [specialInstructions, setSpecialInstructions] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showUpiQr, setShowUpiQr] = useState(false)
+  const [copiedUpi, setCopiedUpi] = useState(false)
+
+  const upiId = 'lakshmanmani72@oksbi'
+  const upiUri = `upi://pay?pa=${upiId}&pn=MITEATRA&am=${Number(cartTotal).toFixed(2)}&cu=INR&tn=${encodeURIComponent('MITEATRA Canteen Order')}`
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUri)}`
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(upiId)
+      setCopiedUpi(true)
+      setTimeout(() => setCopiedUpi(false), 1500)
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
 
   const handlePayment = async () => {
     if (!cartItems.length || loading) return
+
+    if (cartTotal < 1) {
+      setError('Minimum order total for Razorpay checkout is ₹1.')
+      return
+    }
 
     setLoading(true)
     setError('')
 
     try {
+      const liveItems = await getAvailableMenuItems()
+      const validIds = new Set((liveItems || []).map((item) => String(item.id)))
+      const staleItems = cartItems.filter((item) => !validIds.has(String(item.id)))
+
+      if (staleItems.length > 0) {
+        setError(
+          `Some items in your cart are unavailable or outdated (${staleItems
+            .map((i) => i.name)
+            .join(', ')}). Please remove them and re-add from the menu.`
+        )
+        return
+      }
+
       const result = await initiatePayment(
         cartItems,
         specialInstructions
       )
 
-      const order = result?.order
+      const order =
+        result?.order ||
+        (result?.token_number != null ? result : null)
 
       if (!order || order.token_number == null) {
         setError(
@@ -160,6 +199,18 @@ export default function Checkout() {
                 <span>₹{cartTotal}</span>
               </div>
 
+              <div className="mt-5 rounded-2xl bg-[#F5EEE4] p-4 text-xs text-[#35191B]">
+                <div className="flex items-center justify-between font-bold">
+                  <span>Estimated Next Token</span>
+                  <span className="text-sm text-[#762B32]">
+                    #{queueLoading ? '…' : nextToken}
+                  </span>
+                </div>
+                <p className="mt-1 text-[#806D65]">
+                  {activeCount} active {activeCount === 1 ? 'order' : 'orders'} in queue · Final token assigned automatically after payment.
+                </p>
+              </div>
+
               {error && (
                 <div
                   role="alert"
@@ -177,6 +228,47 @@ export default function Checkout() {
                 <CreditCard size={19} />
                 {loading ? 'Processing...' : 'Pay with Razorpay'}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowUpiQr((prev) => !prev)}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#762B32] bg-[#FFF9F2] px-6 py-3 text-sm font-bold text-[#762B32] transition hover:bg-[#F5EEE4]"
+              >
+                <QrCode size={18} />
+                {showUpiQr ? 'Hide GPay / UPI QR' : 'Show GPay / UPI QR'}
+              </button>
+
+              {showUpiQr && (
+                <div className="mt-4 rounded-2xl border border-[#E8D8D0] bg-[#FFF9F2] p-4 text-center">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#702632]">
+                    Scan with GPay / Any UPI App
+                  </p>
+                  <img
+                    src={qrImageUrl}
+                    alt={`UPI QR code for ${upiId}`}
+                    className="mx-auto mt-3 h-48 w-48 rounded-xl border border-[#E8D8D0] bg-white p-2"
+                  />
+                  <p className="mt-3 text-sm font-extrabold text-[#302522]">
+                    Amount: ₹{cartTotal}
+                  </p>
+                  <div className="mt-2 flex items-center justify-center gap-2">
+                    <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-[#702632] border border-[#E8D8D0]">
+                      {upiId}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyUpi}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#702632] px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {copiedUpi ? <Check size={13} /> : <Copy size={13} />}
+                      {copiedUpi ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="mt-3 text-[11px] leading-relaxed text-[#806D65]">
+                    Direct UPI QR transfers require manual verification at the canteen counter and do not auto-generate a token. Use <strong>Pay with Razorpay</strong> for instant verified token generation.
+                  </p>
+                </div>
+              )}
 
               <p className="mt-4 text-center text-xs text-[#806D65]">
                 Secure payment powered by Razorpay.

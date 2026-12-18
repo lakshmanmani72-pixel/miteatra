@@ -1,8 +1,10 @@
-﻿import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Clock, Package, RefreshCw } from 'lucide-react'
 import StudentNavbar from '../../components/student/StudentNavbar'
 import { getMyOrders } from '../../services/orderService'
+import { subscribeToStudentOrders } from '../../services/realtimeService'
+import { useAuth } from '../../context/AuthContext'
 import '../../components/student/StudentTheme.css'
 
 function formatDate(date) {
@@ -13,44 +15,61 @@ function formatDate(date) {
 }
 
 function statusStyle(status) {
-  const value = String(status || '').toLowerCase()
+  const value = String(status || '').toUpperCase()
 
-  if (value === 'ready' || value === 'completed') {
+  if (value === 'READY' || value === 'COMPLETED') {
     return 'bg-green-100 text-green-700'
   }
 
-  if (value === 'preparing') {
+  if (value === 'PREPARING' || value === 'CONFIRMED') {
     return 'bg-blue-100 text-blue-700'
+  }
+
+  if (value === 'CANCELLED') {
+    return 'bg-red-100 text-red-700'
   }
 
   return 'bg-amber-100 text-amber-700'
 }
 
 export default function OrderHistory() {
+  const { user } = useAuth()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const loadOrders = useCallback(async () => {
+    try {
+      const data = await getMyOrders()
+      setOrders(data || [])
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Unable to load your orders.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     let active = true
 
-    async function loadOrders() {
-      try {
-        const data = await getMyOrders()
-        if (active) setOrders(data || [])
-      } catch (err) {
-        if (active) setError(err.message || 'Unable to load your orders.')
-      } finally {
-        if (active) setLoading(false)
-      }
+    async function initOrders() {
+      if (active) await loadOrders()
     }
 
-    loadOrders()
+    initOrders()
+
+    if (!user?.id) return () => { active = false }
+
+    const unsubscribe = subscribeToStudentOrders(user.id, () => {
+      loadOrders()
+    })
 
     return () => {
       active = false
+      unsubscribe()
     }
-  }, [])
+  }, [loadOrders, user?.id])
 
   return (
     <div className="min-h-screen bg-[#F5EEE4]">
@@ -110,7 +129,7 @@ export default function OrderHistory() {
                   </div>
 
                   <span className={`rounded-full px-4 py-2 text-xs font-bold capitalize ${statusStyle(order.status)}`}>
-                    {order.status || 'Pending'}
+                    {String(order.status || 'PLACED').toLowerCase()}
                   </span>
                 </div>
 
@@ -143,9 +162,15 @@ export default function OrderHistory() {
                     <p className="mb-2 font-bold text-[#35191B]">
                       Items
                     </p>
-                    <p className="text-sm text-[#806D65]">
-                      {order.order_items.length} item entries
-                    </p>
+                    <ul className="space-y-1 text-sm text-[#806D65]">
+                      {order.order_items.map((item, idx) => (
+                        <li key={item.id || idx}>
+                          {item.quantity ? `${item.quantity}× ` : ''}
+                          {item.item_name || item.name || `Item #${idx + 1}`}
+                          {item.price != null ? ` (₹${item.price})` : ''}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
 

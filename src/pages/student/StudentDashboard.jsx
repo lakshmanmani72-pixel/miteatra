@@ -1,45 +1,47 @@
-﻿import { motion } from 'motion/react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { ArrowRight, Coffee, Utensils, Clock3 } from 'lucide-react'
 import StudentNavbar from '../../components/student/StudentNavbar'
 import FoodCard from '../../components/student/FoodCard'
+import LiveQueueStrip from '../../components/student/LiveQueueStrip'
+import { getAvailableMenuItems } from '../../services/menuService'
+import { useLiveQueue } from '../../hooks/useLiveQueue'
+import { getFoodImage } from '../../utils/foodImages'
 import '../../components/student/StudentTheme.css'
 
-const popularFoods = [
-  {
-    id: 1,
-    name: 'Hot Chocolate',
-    description: 'A warm chocolate treat for your break.',
-    price: 20,
-    tag: 'Popular',
-    image: 'https://d1w7312wesee68.cloudfront.net/9l-LBt9_hCFm_Qjqx8y6s3G2mPGboxlN9J452k0sc60/resize%3Afit%3A720%3A720/plain/s3%3A/toasttab/menu_service/restaurants/89bf67b3-328f-456b-8ef3-cb3e0599f2c3/MenuItem/f7388701-a3e5-4250-80bc-c16e4b331fc1.png',
-  },
-  {
-    id: 2,
-    name: 'Veg Puff',
-    description: 'Flaky pastry with a tasty vegetable filling.',
-    price: 12,
-    tag: 'Campus favourite',
-    image: 'https://spicecravings.com/wp-content/uploads/2019/01/Vegetable-Curry-Puff-1-500x500.jpg',
-  },
-  {
-    id: 3,
-    name: 'Samosa',
-    description: 'Crispy outside, flavourful inside.',
-    price: 10,
-    tag: 'Quick bite',
-    image: 'https://images.unsplash.com/photo-1601050690117-94f5f6fa8bd7?w=800',
-  },
-  {
-    id: 4,
-    name: 'Black Forest Pastry Cake',
-    description: 'A little chocolate indulgence.',
-    price: 20,
-    tag: 'Sweet treat',
-    image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=800',
-  },
-]
-
 export default function StudentDashboard() {
+  const [popularFoods, setPopularFoods] = useState([])
+  const [loadingMenu, setLoadingMenu] = useState(true)
+  const [menuError, setMenuError] = useState('')
+  const { ready, preparing, waiting, nextToken, loading: queueLoading } = useLiveQueue()
+
+  useEffect(() => {
+    let active = true
+
+    async function loadPopularFoods() {
+      try {
+        const items = await getAvailableMenuItems()
+        if (active) {
+          setPopularFoods((items || []).slice(0, 4))
+          setMenuError('')
+        }
+      } catch (err) {
+        if (active) {
+          setMenuError(err.message || 'Unable to load menu items.')
+        }
+      } finally {
+        if (active) setLoadingMenu(false)
+      }
+    }
+
+    loadPopularFoods()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div className="student-theme min-h-screen overflow-x-hidden">
       <StudentNavbar />
@@ -62,7 +64,7 @@ export default function StudentDashboard() {
             >
               Hungry between classes?
               <span className="mt-1 block italic text-[#A85D57]">
-                We've got you.
+                We&apos;ve got you.
               </span>
             </motion.h1>
 
@@ -72,16 +74,16 @@ export default function StudentDashboard() {
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-4">
-              <a
-                href="/student/menu"
+              <Link
+                to="/student/menu"
                 className="inline-flex min-h-12 items-center gap-3 bg-[#762B32] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#35191B]"
               >
                 Explore the menu
                 <ArrowRight size={17} />
-              </a>
+              </Link>
 
               <span className="text-xs text-[#806D65]">
-                Snacks, drinks & more
+                Snacks, drinks &amp; more
               </span>
             </div>
 
@@ -137,6 +139,14 @@ export default function StudentDashboard() {
           </div>
         </section>
 
+        <LiveQueueStrip
+          ready={ready}
+          preparing={preparing}
+          waiting={waiting}
+          nextToken={nextToken}
+          loading={queueLoading}
+        />
+
         {/* Popular food */}
         <section className="pt-10 sm:pt-14">
 
@@ -155,28 +165,65 @@ export default function StudentDashboard() {
               </p>
             </div>
 
-            <a
-              href="/student/menu"
+            <Link
+              to="/student/menu"
               className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-bold text-[#762B32] hover:text-[#35191B] sm:self-auto"
             >
               See all items
               <ArrowRight size={16} />
-            </a>
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            {popularFoods.map((food, index) => (
-              <motion.div
-                key={food.id}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.35, delay: index * 0.06 }}
+          {loadingMenu ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              {[1, 2, 3, 4].map((skeleton) => (
+                <div
+                  key={skeleton}
+                  className="h-80 animate-pulse rounded-3xl border border-[#E8D8D0] bg-white/70"
+                />
+              ))}
+            </div>
+          ) : menuError ? (
+            <div className="rounded-3xl border border-[#E8D8D0] bg-white p-10 text-center">
+              <p className="text-base font-semibold text-red-600">{menuError}</p>
+            </div>
+          ) : popularFoods.length > 0 ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              {popularFoods.map((food, index) => (
+                <motion.div
+                  key={food.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.35, delay: index * 0.06 }}
+                >
+                  <FoodCard
+                    id={food.id}
+                    name={food.name || food.item_name}
+                    description={food.description}
+                    price={food.price}
+                    image={getFoodImage(food)}
+                    tag={food.tag || 'Fresh'}
+                    isAvailable={
+                      food.is_available !== false && food.available !== false
+                    }
+                  />
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-[#E8D8D0] bg-white p-10 text-center">
+              <p className="text-base font-semibold text-[#35191B]">
+                No menu items in Supabase yet.
+              </p>
+              <Link
+                to="/student/menu"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#762B32]"
               >
-                <FoodCard {...food} />
-              </motion.div>
-            ))}
-          </div>
+                Check full menu <ArrowRight size={16} />
+              </Link>
+            </div>
+          )}
         </section>
 
         {/* Footer */}

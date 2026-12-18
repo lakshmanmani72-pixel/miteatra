@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Clock,
   ChefHat,
@@ -8,138 +7,122 @@ import {
   Search,
   PackageCheck,
   ClipboardList,
-  ArrowRight,
 } from "lucide-react";
 
+import { getAllOrders, updateOrderStatus } from "../../services/adminService";
+import { getAllMenuItems } from "../../services/menuService";
+import { subscribeToAllOrders } from "../../services/realtimeService";
+import { useLiveQueue } from "../../hooks/useLiveQueue";
+import { mapOrderForDisplay } from "../../utils/orderFormatters";
 import "./KitchenDisplay.css";
+
+function compareFifoQueue(a, b) {
+  const tokenA = Number(a.token);
+  const tokenB = Number(b.token);
+  if (Number.isFinite(tokenA) && Number.isFinite(tokenB) && tokenA !== tokenB) {
+    return tokenA - tokenB;
+  }
+  return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+}
 
 function KitchenDisplay() {
   const [search, setSearch] = useState("");
+  const { nextToken } = useLiveQueue();
+  const [rawOrders, setRawOrders] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [busyId, setBusyId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Temporary MITEATRA kitchen orders
-  const [orders, setOrders] = useState([
-    {
-      id: "ORD101",
-      token: "101",
-      customer: "Arun Kumar",
-      items: [
-        "2x Lemon Tea",
-        "1x Veg Cutlet",
-      ],
-      time: "10:15 AM",
-      status: "Pending",
-    },
-    {
-      id: "ORD102",
-      token: "102",
-      customer: "Priya",
-      items: [
-        "1x Chicken Cutlet",
-        "2x Coffee",
-      ],
-      time: "10:20 AM",
-      status: "Preparing",
-    },
-    {
-      id: "ORD103",
-      token: "103",
-      customer: "Rahul",
-      items: [
-        "2x Samosa",
-        "1x Hot Chocolate",
-      ],
-      time: "10:25 AM",
-      status: "Pending",
-    },
-    {
-      id: "ORD104",
-      token: "104",
-      customer: "Sneha",
-      items: [
-        "1x Egg Puffs",
-        "1x Black Forest Pastry",
-      ],
-      time: "10:30 AM",
-      status: "Ready",
-    },
-    {
-      id: "ORD105",
-      token: "105",
-      customer: "Karthik",
-      items: [
-        "1x Vanilla Ice Cream",
-        "1x Honey Bun",
-      ],
-      time: "10:35 AM",
-      status: "Pending",
-    },
-    {
-      id: "ORD106",
-      token: "106",
-      customer: "Divya",
-      items: [
-        "2x Veg Puff",
-        "1x Butterscotch Ice Cream",
-      ],
-      time: "10:40 AM",
-      status: "Preparing",
-    },
-    {
-      id: "ORD107",
-      token: "107",
-      customer: "Vijay",
-      items: [
-        "1x Jam Bun",
-        "1x Coffee",
-      ],
-      time: "10:45 AM",
-      status: "Completed",
-    },
-  ]);
+  const loadOrders = useCallback(async () => {
+    try {
+      const [ordersData, menuData] = await Promise.all([
+        getAllOrders(),
+        getAllMenuItems().catch(() => []),
+      ]);
+      setRawOrders(ordersData || []);
+      setMenuItems(menuData || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to load kitchen orders.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Update order status
-  const updateOrder = (id, newStatus) => {
-    setOrders((previousOrders) =>
-      previousOrders.map((order) =>
-        order.id === id
-          ? { ...order, status: newStatus }
-          : order
-      )
-    );
+  useEffect(() => {
+    let active = true;
+
+    async function init() {
+      if (active) await loadOrders();
+    }
+
+    init();
+
+    const unsubscribe = subscribeToAllOrders(() => {
+      loadOrders();
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [loadOrders]);
+
+  const menuById = useMemo(() => {
+    const map = new Map();
+    menuItems.forEach((item) => map.set(item.id, item));
+    return map;
+  }, [menuItems]);
+
+  const orders = useMemo(
+    () =>
+      rawOrders
+        .map((order) => mapOrderForDisplay(order, menuById))
+        .filter((order) => order.rawStatus !== "CANCELLED"),
+    [rawOrders, menuById]
+  );
+
+  const updateOrder = async (id, nextDbStatus) => {
+    if (busyId) return;
+    setBusyId(id);
+    setError("");
+    try {
+      const updated = await updateOrderStatus(id, nextDbStatus);
+      setRawOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === id ? { ...order, ...updated } : order
+        )
+      );
+    } catch (err) {
+      setError(err.message || "Unable to update order status.");
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  // Filter orders for search
   const filteredOrders = orders.filter((order) => {
     const searchText = search.toLowerCase();
 
     return (
       order.customer.toLowerCase().includes(searchText) ||
-      order.id.toLowerCase().includes(searchText) ||
+      order.orderId.toLowerCase().includes(searchText) ||
       order.token.toLowerCase().includes(searchText) ||
-      order.items.some((item) =>
-        item.toLowerCase().includes(searchText)
-      )
+      order.items.some((item) => item.toLowerCase().includes(searchText))
     );
   });
 
-  // Separate orders by status
-  const pendingOrders = filteredOrders.filter(
-    (order) => order.status === "Pending"
-  );
+  const pendingOrders = filteredOrders
+    .filter((order) => order.status === "Pending")
+    .sort(compareFifoQueue);
+  const preparingOrders = filteredOrders
+    .filter((order) => order.status === "Preparing")
+    .sort(compareFifoQueue);
+  const readyOrders = filteredOrders
+    .filter((order) => order.status === "Ready")
+    .sort(compareFifoQueue);
+  const completedOrders = filteredOrders.filter((order) => order.status === "Completed");
 
-  const preparingOrders = filteredOrders.filter(
-    (order) => order.status === "Preparing"
-  );
-
-  const readyOrders = filteredOrders.filter(
-    (order) => order.status === "Ready"
-  );
-
-  const completedOrders = filteredOrders.filter(
-    (order) => order.status === "Completed"
-  );
-
-  // Reusable order card
   function renderOrder(order) {
     return (
       <div className="kitchen-order-card" key={order.id}>
@@ -147,24 +130,18 @@ function KitchenDisplay() {
           <div>
             <h3>Token #{order.token}</h3>
             <p>{order.customer}</p>
-            <small>{order.id}</small>
           </div>
 
-          <span
-            className={`kitchen-status ${order.status.toLowerCase()}`}
-          >
-            {order.status}
-          </span>
+          <div className="kitchen-order-meta">
+            <span>#{order.orderId}</span>
+            <span>
+              <Clock size={14} />
+              {order.time}
+            </span>
+          </div>
         </div>
 
-        <div className="kitchen-order-time">
-          <Clock size={15} />
-          <span>Ordered at {order.time}</span>
-        </div>
-
-        <div className="kitchen-items">
-          <h4>Order Items</h4>
-
+        <div className="kitchen-order-items">
           {order.items.map((item, index) => (
             <p key={index}>
               <UtensilsCrossed size={14} />
@@ -173,14 +150,19 @@ function KitchenDisplay() {
           ))}
         </div>
 
+        {order.specialInstructions && (
+          <p className="mt-2 rounded-lg bg-[#FFF9F2] px-3 py-2 text-xs text-[#702632] border border-[#E8D8D0]">
+            Note: {order.specialInstructions}
+          </p>
+        )}
+
         <div className="kitchen-order-actions">
           {order.status === "Pending" && (
             <button
               type="button"
+              disabled={busyId === order.id}
               className="start-order-button"
-              onClick={() =>
-                updateOrder(order.id, "Preparing")
-              }
+              onClick={() => updateOrder(order.id, "PREPARING")}
             >
               <ChefHat size={16} />
               Start Preparing
@@ -190,10 +172,9 @@ function KitchenDisplay() {
           {order.status === "Preparing" && (
             <button
               type="button"
+              disabled={busyId === order.id}
               className="ready-order-button"
-              onClick={() =>
-                updateOrder(order.id, "Ready")
-              }
+              onClick={() => updateOrder(order.id, "READY")}
             >
               <CheckCircle size={16} />
               Mark as Ready
@@ -203,10 +184,9 @@ function KitchenDisplay() {
           {order.status === "Ready" && (
             <button
               type="button"
+              disabled={busyId === order.id}
               className="complete-order-button"
-              onClick={() =>
-                updateOrder(order.id, "Completed")
-              }
+              onClick={() => updateOrder(order.id, "COMPLETED")}
             >
               <PackageCheck size={16} />
               Mark as Completed
@@ -224,67 +204,62 @@ function KitchenDisplay() {
     );
   }
 
-  // Reusable column empty state
   function renderEmpty(message) {
-    return (
-      <p className="kitchen-empty">
-        {message}
-      </p>
-    );
+    return <p className="kitchen-empty">{message}</p>;
   }
 
   return (
     <div className="kitchen-display">
-      {/* Header */}
       <header className="kitchen-header">
         <div>
           <h1>Kitchen Display System</h1>
-          <p>Manage and prepare incoming MITEATRA food orders.</p>
+          <p>Manage and prepare incoming MITEATRA food orders in real time.</p>
         </div>
 
-        <div className="kitchen-live-indicator">
-          <span></span>
-          Kitchen Active
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="rounded-full bg-[#FFF9F2] px-4 py-1.5 text-xs font-extrabold text-[#702632]">
+            Next Token: #{nextToken}
+          </div>
+          <div className="kitchen-live-indicator">
+            <span></span>
+            Kitchen Active
+          </div>
         </div>
       </header>
 
       <main className="kitchen-content">
-        {/* Summary */}
+        {error && (
+          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         <section className="kitchen-summary">
           <div>
             <ClipboardList size={22} />
             <span>Pending</span>
-            <strong>
-              {orders.filter((o) => o.status === "Pending").length}
-            </strong>
+            <strong>{pendingOrders.length}</strong>
           </div>
 
           <div>
             <ChefHat size={22} />
             <span>Preparing</span>
-            <strong>
-              {orders.filter((o) => o.status === "Preparing").length}
-            </strong>
+            <strong>{preparingOrders.length}</strong>
           </div>
 
           <div>
             <CheckCircle size={22} />
             <span>Ready</span>
-            <strong>
-              {orders.filter((o) => o.status === "Ready").length}
-            </strong>
+            <strong>{readyOrders.length}</strong>
           </div>
 
           <div>
             <PackageCheck size={22} />
             <span>Completed</span>
-            <strong>
-              {orders.filter((o) => o.status === "Completed").length}
-            </strong>
+            <strong>{completedOrders.length}</strong>
           </div>
         </section>
 
-        {/* Search */}
         <section className="kitchen-toolbar">
           <div className="kitchen-search">
             <Search size={18} />
@@ -298,54 +273,47 @@ function KitchenDisplay() {
           </div>
         </section>
 
-        {/* Kitchen Board */}
-        <section className="kitchen-board">
-          <div className="kitchen-column">
-            <h2>
-              Pending Orders ({pendingOrders.length})
-            </h2>
+        {loading ? (
+          <p className="kitchen-empty">Loading kitchen queue...</p>
+        ) : (
+          <>
+            <section className="kitchen-board">
+              <div className="kitchen-column">
+                <h2>Pending Orders ({pendingOrders.length})</h2>
+                {pendingOrders.length > 0
+                  ? pendingOrders.map(renderOrder)
+                  : renderEmpty("No pending orders")}
+              </div>
 
-            {pendingOrders.length > 0
-              ? pendingOrders.map(renderOrder)
-              : renderEmpty("No pending orders")}
-          </div>
+              <div className="kitchen-column">
+                <h2>Preparing Orders ({preparingOrders.length})</h2>
+                {preparingOrders.length > 0
+                  ? preparingOrders.map(renderOrder)
+                  : renderEmpty("No orders being prepared")}
+              </div>
 
-          <div className="kitchen-column">
-            <h2>
-              Preparing Orders ({preparingOrders.length})
-            </h2>
+              <div className="kitchen-column">
+                <h2>Ready Orders ({readyOrders.length})</h2>
+                {readyOrders.length > 0
+                  ? readyOrders.map(renderOrder)
+                  : renderEmpty("No ready orders")}
+              </div>
+            </section>
 
-            {preparingOrders.length > 0
-              ? preparingOrders.map(renderOrder)
-              : renderEmpty("No orders being prepared")}
-          </div>
+            <section className="completed-orders-section">
+              <h2>
+                <PackageCheck size={21} />
+                Completed Orders ({completedOrders.length})
+              </h2>
 
-          <div className="kitchen-column">
-            <h2>
-              Ready Orders ({readyOrders.length})
-            </h2>
-
-            {readyOrders.length > 0
-              ? readyOrders.map(renderOrder)
-              : renderEmpty("No ready orders")}
-          </div>
-        </section>
-
-        {/* Completed Orders */}
-        <section className="completed-orders-section">
-          <h2>
-            <PackageCheck size={21} />
-            Completed Orders ({completedOrders.length})
-          </h2>
-
-          <div className="completed-orders-list">
-            {completedOrders.length > 0 ? (
-              completedOrders.map(renderOrder)
-            ) : (
-              renderEmpty("No completed orders yet")
-            )}
-          </div>
-        </section>
+              <div className="completed-orders-list">
+                {completedOrders.length > 0
+                  ? completedOrders.map(renderOrder)
+                  : renderEmpty("No completed orders yet")}
+              </div>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );

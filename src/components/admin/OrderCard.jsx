@@ -28,7 +28,8 @@ function OrderCard({
       })
     : [items];
 
-  const statusClass = status.toLowerCase().replace(/\s+/g, "-");
+  const statusText = String(status || "Pending");
+  const statusClass = statusText.toLowerCase().replace(/\s+/g, "-");
 
   return (
     <div className="order-card">
@@ -49,7 +50,7 @@ function OrderCard({
         </div>
 
         <span className={`order-status ${statusClass}`}>
-          {status}
+          {statusText}
         </span>
       </div>
 

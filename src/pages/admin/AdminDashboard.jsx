@@ -1,4 +1,4 @@
-
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -13,133 +13,124 @@ import {
 import AdminNavbar from "../../components/admin/AdminNavbar";
 import StatCard from "../../components/admin/StatCard";
 import OrderColumn from "../../components/admin/OrderColumn";
+import LiveQueueStrip from "../../components/student/LiveQueueStrip";
+import { getAllOrders } from "../../services/adminService";
+import { getAllMenuItems } from "../../services/menuService";
+import { subscribeToAllOrders } from "../../services/realtimeService";
+import { useLiveQueue } from "../../hooks/useLiveQueue";
+import { mapOrderForDisplay } from "../../utils/orderFormatters";
 
 import "./AdminDashboard.css";
 
 function AdminDashboard() {
   const navigate = useNavigate();
+  const [rawOrders, setRawOrders] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const { ready, preparing, waiting, nextToken, loading: queueLoading } = useLiveQueue();
 
-  // Redirect after successful Supabase logout
+  const loadDashboardData = useCallback(async () => {
+    try {
+      const [ordersData, menuData] = await Promise.all([
+        getAllOrders(),
+        getAllMenuItems().catch(() => []),
+      ]);
+      setRawOrders(ordersData || []);
+      setMenuItems(menuData || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to load dashboard data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true
+
+    async function init() {
+      if (active) await loadDashboardData();
+    }
+
+    init();
+
+    const unsubscribe = subscribeToAllOrders(() => {
+      loadDashboardData();
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [loadDashboardData]);
+
   const handleLogout = () => {
-    navigate("/login", { replace: true });
+    navigate("/admin/login", { replace: true });
   };
 
-  // Temporary MITEATRA order data
-  const orders = [
-    {
-      orderId: "ORD101",
-      customer: "Arun Kumar",
-      items: "2x Lemon Tea, 1x Veg Cutlet",
-      amount: "90",
-      status: "Pending",
-      time: "10:15 AM",
-    },
-    {
-      orderId: "ORD102",
-      customer: "Priya",
-      items: "1x Chicken Cutlet, 2x Coffee",
-      amount: "120",
-      status: "Preparing",
-      time: "10:20 AM",
-    },
-    {
-      orderId: "ORD103",
-      customer: "Rahul",
-      items: "2x Samosa, 1x Hot Chocolate",
-      amount: "100",
-      status: "Ready",
-      time: "10:25 AM",
-    },
-    {
-      orderId: "ORD104",
-      customer: "Sneha",
-      items: "1x Egg Puffs, 1x Black Forest Pastry",
-      amount: "110",
-      status: "Completed",
-      time: "10:30 AM",
-    },
-    {
-      orderId: "ORD105",
-      customer: "Karthik",
-      items: "1x Vanilla Ice Cream, 1x Honey Bun",
-      amount: "100",
-      status: "Pending",
-      time: "10:35 AM",
-    },
-    {
-      orderId: "ORD106",
-      customer: "Divya",
-      items: "2x Veg Puff, 1x Butterscotch Ice Cream",
-      amount: "130",
-      status: "Preparing",
-      time: "10:40 AM",
-    },
-    {
-      orderId: "ORD107",
-      customer: "Vijay",
-      items: "1x Jam Bun, 1x Coffee",
-      amount: "70",
-      status: "Completed",
-      time: "10:45 AM",
-    },
-  ];
+  const menuById = useMemo(() => {
+    const map = new Map();
+    menuItems.forEach((item) => map.set(item.id, item));
+    return map;
+  }, [menuItems]);
+
+  const orders = useMemo(() => {
+    const mapped = rawOrders.map((order) => mapOrderForDisplay(order, menuById));
+    const q = search.trim().toLowerCase();
+    if (!q) return mapped;
+    return mapped.filter(
+      (order) =>
+        order.orderId.toLowerCase().includes(q) ||
+        order.token.toLowerCase().includes(q) ||
+        order.customer.toLowerCase().includes(q)
+    );
+  }, [rawOrders, menuById, search]);
 
   const totalOrders = orders.length;
-
-  const pendingOrders = orders.filter(
-    (order) => order.status === "Pending"
-  );
-
-  const preparingOrders = orders.filter(
-    (order) => order.status === "Preparing"
-  );
-
-  const readyOrders = orders.filter(
-    (order) => order.status === "Ready"
-  );
-
-  const completedOrders = orders.filter(
-    (order) => order.status === "Completed"
-  );
+  const pendingOrders = orders.filter((order) => order.status === "Pending");
+  const preparingOrders = orders.filter((order) => order.status === "Preparing");
+  const readyOrders = orders.filter((order) => order.status === "Ready");
+  const completedOrders = orders.filter((order) => order.status === "Completed");
 
   const totalRevenue = orders
-    .filter((order) => order.status === "Completed")
-    .reduce((total, order) => total + Number(order.amount), 0);
+    .filter((order) => order.rawStatus !== "CANCELLED")
+    .reduce((total, order) => total + Number(order.amount || 0), 0);
 
-  const popularItems = [
-    { name: "Coffee", category: "Beverages", sold: 18 },
-    { name: "Samosa", category: "Snacks", sold: 15 },
-    { name: "Veg Puff", category: "Snacks", sold: 12 },
-    { name: "Lemon Tea", category: "Beverages", sold: 10 },
-    { name: "Black Forest Pastry", category: "Bakery & Desserts", sold: 8 },
-  ];
+  const popularItems = useMemo(() => {
+    const counts = new Map();
+    rawOrders.forEach((order) => {
+      if (String(order.status || "").toUpperCase() === "CANCELLED") return;
+      (order.order_items || []).forEach((item) => {
+        const menu = menuById.get(item.menu_item_id);
+        const name = item.item_name || item.name || menu?.name || "Food Item";
+        const prev = counts.get(name) || { name, category: menu?.category || "Menu", sold: 0 };
+        prev.sold += Number(item.quantity || 1);
+        counts.set(name, prev);
+      });
+    });
+    return Array.from(counts.values())
+      .sort((a, b) => b.sold - a.sold)
+      .slice(0, 5);
+  }, [rawOrders, menuById]);
 
-  const activities = [
-    {
-      id: 1,
-      message: "Order ORD107 was completed.",
-      time: "10:45 AM",
-      type: "completed",
-    },
-    {
-      id: 2,
-      message: "New order ORD106 is being prepared.",
-      time: "10:40 AM",
-      type: "preparing",
-    },
-    {
-      id: 3,
-      message: "New order ORD105 was received.",
-      time: "10:35 AM",
-      type: "pending",
-    },
-    {
-      id: 4,
-      message: "Order ORD104 was completed.",
-      time: "10:30 AM",
-      type: "completed",
-    },
-  ];
+  const activities = useMemo(() => {
+    return orders.slice(0, 5).map((order) => {
+      const type =
+        order.status === "Completed"
+          ? "completed"
+          : order.status === "Preparing"
+          ? "preparing"
+          : "pending";
+      return {
+        id: order.id,
+        message: `Token #${order.token} (#${order.orderId}) is ${order.status.toLowerCase()}.`,
+        time: order.time,
+        type,
+      };
+    });
+  }, [orders]);
 
   return (
     <div className="admin-dashboard">
@@ -147,21 +138,27 @@ function AdminDashboard() {
       <AdminNavbar
         title="Dashboard"
         subtitle="Welcome to your MITEATRA canteen dashboard."
+        onSearch={setSearch}
         onLogout={handleLogout}
       />
 
       <main className="dashboard-content">
+        {error && (
+          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         <section className="dashboard-stats">
-          <StatCard title="Total Orders" value={String(totalOrders)} change="Today's orders" icon="orders" color="orange" />
+          <StatCard title="Total Orders" value={loading ? "..." : String(totalOrders)} change="Live canteen orders" icon="orders" color="orange" />
 
-          <StatCard title="Pending Orders" value={String(pendingOrders.length)} change="Waiting for preparation" icon="pending" color="blue" />
+          <StatCard title="Pending Orders" value={loading ? "..." : String(pendingOrders.length)} change="Waiting for preparation" icon="pending" color="blue" />
 
-          <StatCard title="Preparing Orders" value={String(preparingOrders.length)} change="Currently in kitchen" icon="preparing" color="purple" />
+          <StatCard title="Preparing Orders" value={loading ? "..." : String(preparingOrders.length)} change="Currently in kitchen" icon="preparing" color="purple" />
 
-          <StatCard title="Completed Orders" value={String(completedOrders.length)} change="Successfully completed" icon="completed" color="green" />
+          <StatCard title="Completed Orders" value={loading ? "..." : String(completedOrders.length)} change="Successfully completed" icon="completed" color="green" />
 
-          <StatCard title="Total Revenue" value={`₹${totalRevenue.toLocaleString("en-IN")}`} change="From completed orders" icon="revenue" color="orange" />
+          <StatCard title="Total Revenue" value={loading ? "..." : `₹${totalRevenue.toLocaleString("en-IN")}`} change="Active & completed orders" icon="revenue" color="orange" />
         </section>
 
         <section className="dashboard-overview">
@@ -172,7 +169,15 @@ function AdminDashboard() {
             </div>
           </div>
 
-          <div className="overview-grid">
+          <LiveQueueStrip
+            ready={ready}
+            preparing={preparing}
+            waiting={waiting}
+            nextToken={nextToken}
+            loading={queueLoading}
+          />
+
+          <div className="overview-grid mt-6">
             <div className="overview-card">
               <ClipboardList size={22} />
               <span>Total Orders</span>
@@ -209,7 +214,7 @@ function AdminDashboard() {
           <div className="section-heading">
             <div>
               <h2>Recent Orders</h2>
-              <p>Track the latest canteen orders.</p>
+              <p>Track the latest canteen orders in real time.</p>
             </div>
 
             <span className="dashboard-order-count">
@@ -229,28 +234,32 @@ function AdminDashboard() {
           <div className="section-heading">
             <div>
               <h2>Popular Food Items</h2>
-              <p>Sample sales overview of canteen favourites.</p>
+              <p>Top items based on live order history.</p>
             </div>
           </div>
 
           <div className="popular-food-list">
-            {popularItems.map((item) => (
-              <div className="popular-food-item" key={item.name}>
-                <div className="popular-food-icon">
-                  <UtensilsCrossed size={20} />
-                </div>
+            {popularItems.length > 0 ? (
+              popularItems.map((item) => (
+                <div className="popular-food-item" key={item.name}>
+                  <div className="popular-food-icon">
+                    <UtensilsCrossed size={20} />
+                  </div>
 
-                <div className="popular-food-details">
-                  <strong>{item.name}</strong>
-                  <span>{item.category}</span>
-                </div>
+                  <div className="popular-food-details">
+                    <strong>{item.name}</strong>
+                    <span>{item.category}</span>
+                  </div>
 
-                <div className="popular-food-sales">
-                  <strong>{item.sold}</strong>
-                  <span>Sold</span>
+                  <div className="popular-food-sales">
+                    <strong>{item.sold}</strong>
+                    <span>Sold</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-sm text-[#8B7774]">No item sales recorded yet.</p>
+            )}
           </div>
         </section>
 
@@ -263,24 +272,28 @@ function AdminDashboard() {
           </div>
 
           <div className="activity-list">
-            {activities.map((activity) => (
-              <div className="activity-item" key={activity.id}>
-                <div className={`activity-icon ${activity.type}`}>
-                  {activity.type === "completed" ? (
-                    <CheckCircle size={18} />
-                  ) : activity.type === "preparing" ? (
-                    <ChefHat size={18} />
-                  ) : (
-                    <Clock size={18} />
-                  )}
-                </div>
+            {activities.length > 0 ? (
+              activities.map((activity) => (
+                <div className="activity-item" key={activity.id}>
+                  <div className={`activity-icon ${activity.type}`}>
+                    {activity.type === "completed" ? (
+                      <CheckCircle size={18} />
+                    ) : activity.type === "preparing" ? (
+                      <ChefHat size={18} />
+                    ) : (
+                      <Clock size={18} />
+                    )}
+                  </div>
 
-                <div className="activity-details">
-                  <p>{activity.message}</p>
-                  <span>{activity.time}</span>
+                  <div className="activity-details">
+                    <p>{activity.message}</p>
+                    <span>{activity.time}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-sm text-[#8B7774]">No recent activity yet.</p>
+            )}
           </div>
         </section>
 

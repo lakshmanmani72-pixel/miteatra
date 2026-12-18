@@ -1,7 +1,8 @@
-﻿import { Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react'
+import { Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import StudentNavbar from '../../components/student/StudentNavbar'
 import { useCart } from '../../context/CartContext'
+import { DEFAULT_FOOD_IMAGE, getFoodImage } from '../../utils/foodImages'
 import '../../components/student/StudentTheme.css'
 
 export default function Cart() {
@@ -56,8 +57,11 @@ export default function Cart() {
                   className="flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-sm sm:flex-row sm:items-center"
                 >
                   <img
-                    src={item.image}
+                    src={getFoodImage(item)}
                     alt={item.name}
+                    onError={(e) => {
+                      e.currentTarget.src = DEFAULT_FOOD_IMAGE
+                    }}
                     className="h-28 w-full rounded-2xl object-cover sm:w-28"
                   />
 
