@@ -1,0 +1,324 @@
+
+/* =========================================
+   MITEATRA - ANALYTICS
+   Burgundy & Warm Cream Theme
+========================================= */
+
+.analytics-page {
+  min-height: 100vh;
+  width: 100%;
+  background: #F7F0EA;
+  color: #3A111B;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.analytics-content {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 28px 32px 45px;
+  box-sizing: border-box;
+}
+
+/* PAGE HEADER */
+
+.analytics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 26px;
+}
+
+.analytics-header h2 {
+  margin: 0 0 7px;
+  color: #3A111B;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+.analytics-header p {
+  margin: 0;
+  color: #8B7774;
+  font-size: 13px;
+}
+
+/* PERIOD FILTER */
+
+.analytics-period {
+  min-width: 150px;
+  height: 42px;
+  padding: 0 13px;
+  background: #FFFFFF;
+  border: 1px solid #E8D8D0;
+  border-radius: 9px;
+  outline: none;
+  color: #3A111B;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.analytics-period:focus {
+  border-color: #8F3043;
+}
+
+/* ANALYTICS STATISTICS */
+
+.analytics-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.analytics-stat-card {
+  min-width: 0;
+  padding: 21px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: #FFFFFF;
+  border: 1px solid #E8D8D0;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(58, 17, 27, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.analytics-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(58, 17, 27, 0.07);
+}
+
+.analytics-stat-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F7F0EA;
+  border-radius: 12px;
+  color: #8F3043;
+}
+
+.analytics-stat-info {
+  min-width: 0;
+}
+
+.analytics-stat-info span {
+  display: block;
+  margin-bottom: 7px;
+  color: #8B7774;
+  font-size: 11px;
+}
+
+.analytics-stat-info h3 {
+  margin: 0;
+  color: #3A111B;
+  font-size: 24px;
+  font-weight: 750;
+}
+
+.analytics-stat-info p {
+  margin: 6px 0 0;
+  color: #568B62;
+  font-size: 10px;
+}
+
+/* CHARTS GRID */
+
+.analytics-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.analytics-chart-section {
+  min-width: 0;
+  padding: 23px;
+  background: #FFFFFF;
+  border: 1px solid #E8D8D0;
+  border-radius: 15px;
+  box-shadow: 0 4px 14px rgba(58, 17, 27, 0.04);
+}
+
+.analytics-chart-section h3 {
+  margin: 0 0 7px;
+  color: #3A111B;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.analytics-chart-section p {
+  margin: 0 0 20px;
+  color: #8B7774;
+  font-size: 11px;
+}
+
+/* CHART CONTAINER */
+
+.analytics-chart-container {
+  width: 100%;
+  height: 300px;
+  min-width: 0;
+  position: relative;
+}
+
+/* POPULAR ITEMS */
+
+.analytics-popular-section {
+  padding: 23px;
+  margin-bottom: 24px;
+  background: #FFFFFF;
+  border: 1px solid #E8D8D0;
+  border-radius: 15px;
+  box-shadow: 0 4px 14px rgba(58, 17, 27, 0.04);
+}
+
+.analytics-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.analytics-section-heading h3 {
+  margin: 0 0 6px;
+  color: #3A111B;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.analytics-section-heading p {
+  margin: 0;
+  color: #8B7774;
+  font-size: 11px;
+}
+
+/* POPULAR FOOD LIST */
+
+.analytics-popular-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.analytics-popular-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 5px;
+  border-bottom: 1px solid #F0E6E0;
+}
+
+.analytics-popular-item:last-child {
+  border-bottom: none;
+}
+
+.analytics-rank {
+  width: 31px;
+  height: 31px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F7F0EA;
+  border-radius: 9px;
+  color: #8F3043;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.analytics-food-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.analytics-food-details strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #3A111B;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.analytics-food-details span {
+  color: #8B7774;
+  font-size: 10px;
+}
+
+.analytics-food-sales {
+  color: #8F3043;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+/* EMPTY STATE */
+
+.analytics-empty {
+  padding: 35px 15px;
+  color: #8B7774;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* TABLET */
+
+@media (max-width: 1000px) {
+  .analytics-charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* SMALL TABLET */
+
+@media (max-width: 700px) {
+  .analytics-content {
+    padding: 21px;
+  }
+
+  .analytics-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .analytics-period {
+    width: 100%;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 520px) {
+  .analytics-content {
+    padding: 15px;
+  }
+
+  .analytics-header h2 {
+    font-size: 21px;
+  }
+
+  .analytics-stats {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .analytics-stat-card {
+    padding: 17px;
+  }
+
+  .analytics-chart-section,
+  .analytics-popular-section {
+    padding: 16px;
+  }
+
+  .analytics-chart-container {
+    height: 250px;
+  }
+}

@@ -1,0 +1,374 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+.miteatra-login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  background: #F7F0EA;
+  color: #3A111B;
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* LEFT HERO */
+
+.login-visual {
+  min-height: 100vh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px 8%;
+  color: #fff8f2;
+  background:
+    linear-gradient(180deg, rgba(37,9,16,.25), rgba(37,9,16,.82)),
+    url('../../assets/hero.png') center / cover no-repeat;
+  overflow: hidden;
+  animation: fadeIn 1s ease;
+}
+
+.visual-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 70% 30%, transparent, rgba(35,8,15,.2));
+}
+
+.visual-top,
+.visual-content,
+.visual-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.visual-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 50%;
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+}
+
+.brand-name {
+  font-weight: 700;
+  letter-spacing: 4px;
+  font-size: 13px;
+}
+
+.visual-content {
+  max-width: 540px;
+  animation: slideUp .9s ease both;
+}
+
+.visual-eyebrow,
+.login-eyebrow {
+  font-size: 10px;
+  letter-spacing: 3px;
+  font-weight: 700;
+}
+
+.visual-content h1 {
+  margin: 22px 0;
+  font: 500 clamp(38px, 4.5vw, 64px)/1.13 'Playfair Display', serif;
+}
+
+.visual-content h1 em {
+  color: #E7C4B9;
+}
+
+.visual-content p {
+  max-width: 370px;
+  line-height: 1.8;
+  color: #f0ddd7;
+  font-size: 14px;
+}
+
+.visual-footer,
+.login-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+/* RIGHT PANEL */
+
+.login-panel {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 55px 10%;
+}
+
+.login-panel-inner {
+  width: 100%;
+  max-width: 430px;
+  animation: slideUp .8s ease both;
+}
+
+.mobile-brand {
+  display: none;
+}
+
+.login-heading {
+  margin-bottom: 42px;
+}
+
+.login-eyebrow {
+  color: #A36A70;
+}
+
+.login-heading h2 {
+  margin: 15px 0 10px;
+  font: 600 clamp(36px, 4vw, 48px) 'Playfair Display', serif;
+}
+
+.login-heading h2 span {
+  color: #963D50;
+}
+
+.login-heading p {
+  color: #8B7774;
+  font-size: 14px;
+}
+
+/* FORM */
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.form-group label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.form-group input {
+  width: 100%;
+  height: 56px;
+  border: 1px solid #E5D7D0;
+  border-radius: 10px;
+  padding: 0 17px;
+  outline: none;
+  background: rgba(255,255,255,.75);
+  color: #3A111B;
+  font: inherit;
+  transition: .3s ease;
+}
+
+.form-group input:focus {
+  border-color: #8F3043;
+  box-shadow: 0 0 0 4px rgba(143,48,67,.09);
+  background: white;
+}
+
+.form-group input::placeholder {
+  color: #B6A5A0;
+}
+
+.password-wrapper {
+  position: relative;
+}
+
+.password-wrapper input {
+  padding-right: 75px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #963D50;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  color: #541523;
+}
+
+/* LOGIN BUTTON */
+
+.login-submit {
+  height: 57px;
+  border: none;
+  border-radius: 10px;
+  background: #842D42;
+  color: white;
+  font: 600 14px 'DM Sans', sans-serif;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  transition: transform .25s, background .25s, box-shadow .25s;
+}
+
+.login-submit:hover:not(:disabled) {
+  background: #5D1B2D;
+  transform: translateY(-3px);
+  box-shadow: 0 12px 25px rgba(93,27,45,.2);
+}
+
+.login-submit:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
+.submit-arrow {
+  font-size: 18px;
+}
+
+.login-message {
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.login-error {
+  color: #8A263A;
+  background: #F8E5E5;
+  border: 1px solid #EBC7C7;
+}
+
+.login-spinner {
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+
+/* SECURITY AND FOOTER */
+
+.login-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 30px;
+  color: #927E78;
+  font-size: 11px;
+}
+
+.security-icon {
+  color: #963D50;
+}
+
+.login-bottom {
+  margin-top: 65px;
+  color: #A99A94;
+  font-size: 8px;
+}
+
+/* ANIMATIONS */
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 850px) {
+  .miteatra-login {
+    grid-template-columns: 1fr;
+  }
+
+  .login-visual {
+    display: none;
+  }
+
+  .login-panel {
+    padding: 45px 8%;
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 65px;
+  }
+
+  .mobile-brand .brand-mark {
+    border-color: #842D42;
+    color: #842D42;
+  }
+
+  .mobile-brand .brand-name {
+    color: #842D42;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-panel {
+    padding: 30px 7%;
+  }
+
+  .mobile-brand {
+    margin-bottom: 48px;
+  }
+
+  .login-heading {
+    margin-bottom: 32px;
+  }
+
+  .login-bottom {
+    margin-top: 45px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

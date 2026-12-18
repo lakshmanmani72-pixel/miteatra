@@ -1,0 +1,381 @@
+
+/* =========================================
+   MITEATRA ADMIN DASHBOARD
+   Burgundy + Warm Cream Theme
+========================================= */
+
+.admin-dashboard {
+  min-height: 100vh;
+  width: 100%;
+  background: #F7F0EA;
+  color: #3A111B;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+/* MAIN CONTENT */
+
+.dashboard-content {
+  width: 100%;
+  max-width: 1550px;
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+  box-sizing: border-box;
+}
+
+/* DASHBOARD STATISTICS */
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 25px;
+}
+
+/* COMMON SECTION STYLING */
+
+.dashboard-overview,
+.recent-orders,
+.popular-food-section,
+.recent-activity-section {
+  width: 100%;
+  padding: 23px;
+  margin-bottom: 23px;
+  background: #FFFFFF;
+  border: 1px solid #E8D8D0;
+  border-radius: 16px;
+  box-shadow: 0 4px 15px rgba(58, 17, 27, 0.045);
+  box-sizing: border-box;
+}
+
+/* SECTION HEADINGS */
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 21px;
+}
+
+.section-heading h2 {
+  margin: 0 0 6px;
+  color: #3A111B;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+
+.section-heading p {
+  margin: 0;
+  color: #8B7774;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dashboard-order-count {
+  padding: 8px 13px;
+  background: #F7F0EA;
+  color: #8F3043;
+  border: 1px solid #E8D8D0;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ORDER OVERVIEW */
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.overview-card {
+  min-width: 0;
+  min-height: 115px;
+  padding: 17px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 9px;
+  background: #FAF7F4;
+  border: 1px solid #F0E5DF;
+  border-radius: 12px;
+  color: #8F3043;
+  transition: transform 0.2s ease, background 0.2s ease;
+  box-sizing: border-box;
+}
+
+.overview-card:hover {
+  transform: translateY(-3px);
+  background: #F7F0EA;
+}
+
+.overview-card svg {
+  color: #8F3043;
+}
+
+.overview-card span {
+  color: #8B7774;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.overview-card strong {
+  color: #3A111B;
+  font-size: 23px;
+  font-weight: 750;
+}
+
+/* RECENT ORDERS */
+
+.order-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 15px;
+  width: 100%;
+}
+
+/* POPULAR FOOD ITEMS */
+
+.popular-food-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.popular-food-item {
+  min-width: 0;
+  padding: 14px 5px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #F0E6E0;
+  transition: background 0.2s ease;
+}
+
+.popular-food-item:last-child {
+  border-bottom: none;
+}
+
+.popular-food-item:hover {
+  background: #FCF9F7;
+}
+
+.popular-food-icon {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F7F0EA;
+  color: #8F3043;
+  border-radius: 11px;
+}
+
+.popular-food-details {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.popular-food-details strong {
+  color: #3A111B;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.popular-food-details span {
+  color: #8B7774;
+  font-size: 11px;
+}
+
+.popular-food-sales {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.popular-food-sales strong {
+  color: #8F3043;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.popular-food-sales span {
+  color: #8B7774;
+  font-size: 10px;
+}
+
+/* RECENT ACTIVITY */
+
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.activity-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 5px;
+  border-bottom: 1px solid #F0E6E0;
+}
+
+.activity-item:last-child {
+  border-bottom: none;
+}
+
+.activity-icon {
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+/* Activity icon colors */
+
+.activity-icon.completed {
+  background: #E8F2E9;
+  color: #478456;
+}
+
+.activity-icon.preparing {
+  background: #F1E9F5;
+  color: #80529A;
+}
+
+.activity-icon.pending {
+  background: #FFF2DF;
+  color: #A66A20;
+}
+
+.activity-details {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.activity-details p {
+  margin: 0;
+  color: #3A111B;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.activity-details span {
+  color: #A18F89;
+  font-size: 10px;
+}
+
+/* GENERAL INTERACTIONS */
+
+.dashboard-overview,
+.recent-orders,
+.popular-food-section,
+.recent-activity-section {
+  transition: box-shadow 0.2s ease;
+}
+
+.dashboard-overview:hover,
+.recent-orders:hover,
+.popular-food-section:hover,
+.recent-activity-section:hover {
+  box-shadow: 0 7px 20px rgba(58, 17, 27, 0.06);
+}
+
+/* LARGE LAPTOPS */
+
+@media (max-width: 1250px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .overview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .order-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* TABLETS */
+
+@media (max-width: 850px) {
+  .dashboard-content {
+    padding: 22px;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .order-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 550px) {
+  .dashboard-content {
+    padding: 15px;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .dashboard-overview,
+  .recent-orders,
+  .popular-food-section,
+  .recent-activity-section {
+    padding: 17px;
+    margin-bottom: 16px;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .section-heading h2 {
+    font-size: 17px;
+  }
+
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .overview-card {
+    min-height: 105px;
+  }
+
+  .order-board {
+    grid-template-columns: 1fr;
+  }
+
+  .popular-food-item {
+    gap: 10px;
+  }
+}

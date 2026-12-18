@@ -1,0 +1,156 @@
+
+.miteatra-sidebar {
+  width: 250px;
+  min-width: 250px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 25px 16px;
+  display: flex;
+  flex-direction: column;
+  background: #252525;
+  color: #ffffff;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+/* Brand */
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px 35px;
+}
+
+.brand-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #ed813e;
+  color: white;
+}
+
+.brand-text h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: 1px;
+}
+
+.brand-text span {
+  display: block;
+  margin-top: 4px;
+  color: #aaa6a1;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+/* Menu */
+
+.sidebar-label {
+  padding: 0 12px;
+  margin: 0 0 13px;
+  color: #858585;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.sidebar-menu nav {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sidebar-link {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #bcbcbc;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-link:hover {
+  background: #373737;
+  color: #ffffff;
+}
+
+.sidebar-link.active {
+  background: #ed813e;
+  color: #ffffff;
+  font-weight: 650;
+}
+
+/* Bottom */
+
+.sidebar-bottom {
+  margin-top: auto;
+}
+
+.sidebar-status {
+  margin: 20px 4px;
+  padding: 13px 11px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #414141;
+  border-radius: 9px;
+  color: #dddddd;
+  font-size: 12px;
+}
+
+.status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #42c77a;
+  box-shadow: 0 0 8px #42c77a;
+}
+
+.sidebar-logout {
+  width: 100%;
+  padding: 13px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #c4c4c4;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sidebar-logout:hover {
+  background: #373737;
+  color: #ffffff;
+}
+
+.sidebar-footer {
+  padding: 22px 8px 0;
+  color: #777777;
+  font-size: 10px;
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .miteatra-sidebar {
+    width: 205px;
+    min-width: 205px;
+    padding: 20px 10px;
+  }
+}

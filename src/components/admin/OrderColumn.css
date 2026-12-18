@@ -1,0 +1,68 @@
+
+/* =========================================
+   MITEATRA - ORDER COLUMN
+========================================= */
+
+.order-column {
+  min-width: 0;
+  padding: 16px;
+  background: #EFE4DE;
+  border: 1px solid #E8D8D0;
+  border-radius: 14px;
+}
+
+/* COLUMN HEADER */
+
+.order-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.order-column-header h3 {
+  margin: 0;
+  color: #3A111B;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.order-column-count {
+  min-width: 25px;
+  height: 25px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  border-radius: 8px;
+  color: #8F3043;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+/* ORDER LIST */
+
+.order-column-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* EMPTY STATE */
+
+.order-column-empty {
+  padding: 25px 10px;
+  color: #8B7774;
+  text-align: center;
+  font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 700px) {
+  .order-column {
+    padding: 13px;
+  }
+}
